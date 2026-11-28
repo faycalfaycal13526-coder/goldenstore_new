@@ -3334,46 +3334,44 @@
      * instead, split into «فئات التطبيقات» and «فئات الألعاب» and grouped into
      * labelled shelves. Custom rows stay deletable; built-ins are read-only. */
     const customSlugs = new Set(custom.map((c) => c.slug));
-    let appCats = [], gameCats = [], appGroups = [], gameGroups = [];
+    let appCats = [], gameCats = [];
     try {
       const [a, g] = await Promise.all([
         api('/api/categories?type=app'), api('/api/categories?type=game'),
       ]);
       appCats = a.categories || []; gameCats = g.categories || [];
-      appGroups = a.groups || []; gameGroups = g.groups || [];
     } catch (e) { /* fall back to custom-only below */ }
 
-    function shelf(title, items, groups, kind) {
+    /* Same presentation as the storefront: one continuous 3-column grid per
+     * type, with NO group headings or dividers breaking the sequence. Only the
+     * two type headers remain, because apps and games must stay distinguishable
+     * when adding or deleting a category. */
+    function shelf(title, items, kind) {
       const wrap = el('div', { style: { marginBottom: '14px' } });
       wrap.append(el('div', { class: 'panel-head', style: { marginTop: '6px' } },
         ico(kind === 'game' ? 'gamepad' : 'apps', 'icon'),
         el('strong', null, title),
         el('span', { class: 'admin-order-meta' }, `${items.length} ${t('فئة')}`)));
-      const renderRow = (c) => el('div', { class: 'admin-phase2-row' },
-        ico(c.icon || 'grid', 'icon'),
-        el('strong', null, t(c.name)),
-        el('code', null, c.slug),
-        el('span', { class: 'admin-order-meta' }, `${c.count || 0}`),
-        customSlugs.has(c.slug)
-          ? el('button', { class: 'btn btn-sm btn-danger', type: 'button', onclick: async () => {
-              if (!confirm(`حذف الفئة «${c.name}»؟`)) return;
-              try {
-                await api(`/api/admin/categories/${encodeURIComponent(c.slug)}`, { method: 'DELETE' });
-                logAdminAction(`حذف الفئة «${c.name}»`);
-                renderCategories(body);
-              } catch (e) { toast('فشل الحذف', 'error'); }
-            } }, t('حذف الفئة'))
-          : el('span', { class: 'admin-order-meta' }, t('أساسية')));
-      if (groups.length) {
-        groups.forEach((g) => {
-          const mine = items.filter((c) => (c.group || (kind === 'game' ? 'g_family' : 'custom')) === g.slug);
-          if (!mine.length) return;
-          wrap.append(el('div', { class: 'hint', style: { margin: '8px 0 4px', fontWeight: '700' } }, t(g.name)));
-          mine.forEach((c) => wrap.append(renderRow(c)));
-        });
-      } else {
-        items.forEach((c) => wrap.append(renderRow(c)));
-      }
+      const grid = el('div', { class: 'gs-cat-grid gs-cat-grid-admin' });
+      items.forEach((c) => {
+        const isCustom = customSlugs.has(c.slug);
+        grid.append(el('div', { class: 'gs-cat-card gs-cat-card-admin' },
+          el('div', { class: 'gs-cat-ico' }, ico(c.icon || 'grid', 'icon')),
+          el('div', { class: 'gs-cat-nm' }, t(c.name)),
+          el('code', { class: 'gs-cat-slug' }, c.slug),
+          el('div', { class: 'gs-cat-sub' }, `${c.count || 0} ${t(kind === 'game' ? 'لعبة' : 'تطبيق')}`),
+          isCustom
+            ? el('button', { class: 'btn btn-sm btn-danger gs-cat-del', type: 'button', onclick: async () => {
+                if (!confirm(`حذف الفئة «${c.name}»؟`)) return;
+                try {
+                  await api(`/api/admin/categories/${encodeURIComponent(c.slug)}`, { method: 'DELETE' });
+                  logAdminAction(`حذف الفئة «${c.name}»`);
+                  renderCategories(body);
+                } catch (e) { toast('فشل الحذف', 'error'); }
+              } }, t('حذف'))
+            : el('span', { class: 'gs-cat-badge' }, t('أساسية'))));
+      });
+      wrap.append(grid);
       return wrap;
     }
 
@@ -3386,8 +3384,8 @@
           el('span', { class: 'admin-order-meta' }, c.type === 'game' ? 'لعبة' : 'تطبيق'))));
         return;
       }
-      list.append(shelf(t('فئات التطبيقات'), appCats, appGroups, 'app'));
-      list.append(shelf(t('فئات الألعاب'), gameCats, gameGroups, 'game'));
+      list.append(shelf(t('فئات التطبيقات'), appCats, 'app'));
+      list.append(shelf(t('فئات الألعاب'), gameCats, 'game'));
     }
     draw();
     body.append(

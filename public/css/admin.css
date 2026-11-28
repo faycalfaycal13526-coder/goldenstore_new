@@ -1771,3 +1771,49 @@ body.admin-compact .admin-kpi { padding: 10px; }
 /* Round 42 — a «طلب نشر» from the storefront form. */
 .req-badge.publish { background: rgba(244,192,31,.16); color: #f4c01f; }
 .req-card-publish { border-inline-start: 3px solid #f4c01f; }
+
+/* ---------- Categories grid in the console: three per row, continuous ----------
+ * Mirrors the storefront (.gs-cat-grid in play.css). The console does not load
+ * play.css, so the grid is defined here too. No group headings or dividers:
+ * each type is one unbroken sequence, exactly as the owner asked. */
+.gs-cat-grid-admin {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.gs-cat-card-admin {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  text-align: center; padding: 12px 6px; min-width: 0;
+  background: var(--surface, #151515);
+  border: 1px solid var(--line, #2e2e2e);
+  border-radius: 14px;
+}
+.gs-cat-card-admin .gs-cat-ico {
+  display: grid; place-items: center;
+  width: 38px; height: 38px; border-radius: 12px;
+  background: var(--surface-2, #222); color: var(--brand, #f4c01f); flex: none;
+}
+.gs-cat-card-admin .gs-cat-ico .icon { width: 21px; height: 21px; }
+.gs-cat-card-admin .gs-cat-nm {
+  font-size: 12px; font-weight: 700; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; word-break: break-word;
+}
+.gs-cat-card-admin .gs-cat-slug {
+  font-size: 9px; color: var(--text-2, #9a9a9a);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  direction: ltr;
+}
+.gs-cat-card-admin .gs-cat-sub { font-size: 10px; color: var(--text-2, #9a9a9a); }
+.gs-cat-card-admin .gs-cat-badge {
+  font-size: 9px; padding: 2px 8px; border-radius: 999px;
+  background: var(--surface-2, #222); color: var(--text-2, #9a9a9a);
+}
+.gs-cat-card-admin .gs-cat-del { font-size: 10px; padding: 3px 10px; }
+/* The console panel is wide; keep three columns but let cards breathe. */
+@media (min-width: 900px) {
+  .gs-cat-grid-admin { gap: 10px; }
+  .gs-cat-card-admin { padding: 14px 8px; }
+  .gs-cat-card-admin .gs-cat-nm { font-size: 13px; }
+}

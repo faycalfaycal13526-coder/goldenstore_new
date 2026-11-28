@@ -214,33 +214,19 @@
     }
 
     async function renderCategories() {
-      const { categories, groups } = await api('/api/categories?type=app');
+      const { categories } = await api('/api/categories?type=app');
       content.innerHTML = '';
-      // Play-Store-style shelves: every category sits under a labelled group so
-      // the page reads as organised sections, never one long mixed list.
-      const shelves = (groups && groups.length) ? groups : [{ slug: '', name: '' }];
+      /* Owner: «متتالية وبدون فواصل» — ONE continuous 3-column grid holding all
+       * 100 app categories. No group headings or dividers break the flow; the
+       * server's order is kept so the sequence stays stable. */
       const row = (c) => el('a', { href: `/search?category=${c.slug}`, class: 'gs-cat-card' },
         el('div', { class: 'gs-cat-ico' }, ico(c.icon, 'icon')),
         el('div', { class: 'gs-cat-nm' }, S.categoryName(c.slug) || t(c.name)),
         el('div', { class: 'gs-cat-sub' }, `${c.count || 0} ${t('تطبيق')}`),
       );
-      let shown = 0;
-      shelves.forEach((g) => {
-        const items = categories.filter((c) => (g.slug ? (c.group || 'custom') === g.slug : true));
-        if (!items.length) return;
-        shown += items.length;
-        const list = el('div', { class: 'gs-cat-grid' });
-        items.forEach((c) => list.append(row(c)));
-        content.append(el('div', { class: 'section' },
-          g.name ? el('div', { class: 'section-head' }, el('h2', null, t(g.name))) : null,
-          list));
-      });
-      // Safety net: an API build without groups still lists every category.
-      if (!shown) {
-        const list = el('div', { class: 'gs-cat-grid' });
-        categories.forEach((c) => list.append(row(c)));
-        content.append(el('div', { class: 'section' }, list));
-      }
+      const grid = el('div', { class: 'gs-cat-grid' });
+      categories.forEach((c) => grid.append(row(c)));
+      content.append(el('div', { class: 'section' }, grid));
     }
   });
 

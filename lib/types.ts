@@ -57,9 +57,10 @@ export interface Category {
   count?: number;
 }
 
-// ---- Category groups (Play-Store-style browsing sections) ----
-// Groups keep apps and games in separate, clearly labelled shelves instead
-// of one long mixed list. `group` on each category points at a slug here.
+// ---- Category groups ----
+// Kept for the admin console. The storefront renders ONE continuous
+// 3-column grid (owner: «متتالية وبدون فواصل»), so groups are not shown
+// there — they only organise the management list.
 export interface CategoryGroup { slug: string; name: string; type: 'app' | 'game'; position: number; }
 
 export const APP_CATEGORY_GROUPS: CategoryGroup[] = [
@@ -85,7 +86,7 @@ export const GAME_CATEGORY_GROUPS: CategoryGroup[] = [
 
 export const CATEGORY_GROUPS: CategoryGroup[] = [...APP_CATEGORY_GROUPS, ...GAME_CATEGORY_GROUPS];
 
-// ---- App categories (Google Play taxonomy, expanded) ----
+// ---- App categories: exactly 100 ----
 export const APP_CATEGORIES: Category[] = [
   { slug: 'social',              name: 'تواصل اجتماعي',             icon: 'message',       group: 'social',  position: 1 },
   { slug: 'communication',       name: 'اتصالات',                   icon: 'phone',         group: 'social',  position: 2 },
@@ -178,9 +179,18 @@ export const APP_CATEGORIES: Category[] = [
   { slug: 'themes',              name: 'سمات وخطوط',                icon: 'sparkle',       group: 'custom',  position: 89 },
   { slug: 'system',              name: 'أدوات النظام',              icon: 'settings',      group: 'custom',  position: 90 },
   { slug: 'other',               name: 'أخرى',                      icon: 'sparkle',       group: 'custom',  position: 999 },
+  { slug: 'prayer',              name: 'مواقيت الصلاة',             icon: 'clock',         group: 'learn',   position: 92 },
+  { slug: 'qibla',               name: 'اتجاه القبلة',              icon: 'compass',       group: 'learn',   position: 93 },
+  { slug: 'hadith',              name: 'أذكار وأدعية',              icon: 'book',          group: 'learn',   position: 94 },
+  { slug: 'screen_recorder',     name: 'تسجيل الشاشة',              icon: 'film',          group: 'tools',   position: 95 },
+  { slug: 'audio_editor',        name: 'تحرير الصوت',               icon: 'music',         group: 'media',   position: 96 },
+  { slug: 'cloud_storage',       name: 'تخزين سحابي',               icon: 'cloud',         group: 'tools',   position: 97 },
+  { slug: 'password',            name: 'كلمات المرور',              icon: 'lock',          group: 'tools',   position: 98 },
+  { slug: 'wifi_tools',          name: 'أدوات واي فاي',             icon: 'globe',         group: 'tools',   position: 99 },
+  { slug: 'qr',                  name: 'ماسح QR وباركود',           icon: 'grid',          group: 'tools',   position: 100 },
 ];
 
-// ---- Game categories (Google Play taxonomy, expanded) ----
+// ---- Game categories: exactly 100 ----
 export const GAME_CATEGORIES: Category[] = [
   { slug: 'game_action',             name: 'أكشن',                      icon: 'gamepad',       group: 'g_action',    position: 1 },
   { slug: 'game_shooter',            name: 'إطلاق نار',                 icon: 'shield',        group: 'g_action',    position: 2 },
@@ -223,9 +233,68 @@ export const GAME_CATEGORIES: Category[] = [
   { slug: 'game_educational',        name: 'تعليمية',                   icon: 'book',          group: 'g_family',    position: 39 },
   { slug: 'game_music',              name: 'موسيقى وإيقاع',             icon: 'music',         group: 'g_family',    position: 40 },
   { slug: 'game_other',              name: 'ألعاب أخرى',                icon: 'gamepad',       group: 'g_family',    position: 999 },
+  { slug: 'game_platform',           name: 'منصات وقفز',                icon: 'gamepad',       group: 'g_action',    position: 42 },
+  { slug: 'game_runner',             name: 'عدّاء لا نهائي',            icon: 'gamepad',       group: 'g_action',    position: 43 },
+  { slug: 'game_sniper',             name: 'قنص',                       icon: 'shield',        group: 'g_action',    position: 44 },
+  { slug: 'game_tanks',              name: 'دبابات ومدرعات',            icon: 'truck',         group: 'g_action',    position: 45 },
+  { slug: 'game_war',                name: 'حروب وجيوش',                icon: 'flag',          group: 'g_action',    position: 46 },
+  { slug: 'game_zombie',             name: 'زومبي',                     icon: 'moon',          group: 'g_action',    position: 47 },
+  { slug: 'game_ninja',              name: 'نينجا وساموراي',            icon: 'shield',        group: 'g_action',    position: 48 },
+  { slug: 'game_superhero',          name: 'أبطال خارقون',              icon: 'spark',         group: 'g_action',    position: 49 },
+  { slug: 'game_moba',               name: 'موبا (MOBA)',               icon: 'users',         group: 'g_action',    position: 50 },
+  { slug: 'game_dungeon',            name: 'زنازين وأبراج',             icon: 'lock',          group: 'g_adventure', position: 51 },
+  { slug: 'game_sandbox',            name: 'عالم مفتوح',                icon: 'globe',         group: 'g_adventure', position: 52 },
+  { slug: 'game_crafting',           name: 'صناعة وبناء',               icon: 'package',       group: 'g_adventure', position: 53 },
+  { slug: 'game_anime',              name: 'أنمي',                      icon: 'sparkle',       group: 'g_adventure', position: 54 },
+  { slug: 'game_fantasy',            name: 'فانتازيا وسحر',             icon: 'sparkle',       group: 'g_adventure', position: 55 },
+  { slug: 'game_scifi',              name: 'خيال علمي',                 icon: 'globe',         group: 'g_adventure', position: 56 },
+  { slug: 'game_space',              name: 'فضاء وكواكب',               icon: 'star',          group: 'g_adventure', position: 57 },
+  { slug: 'game_medieval',           name: 'عصور وسطى',                 icon: 'shield',        group: 'g_adventure', position: 58 },
+  { slug: 'game_pirate',             name: 'قراصنة',                    icon: 'compass',       group: 'g_adventure', position: 59 },
+  { slug: 'game_detective',          name: 'تحقيق وألغاز',              icon: 'search',        group: 'g_adventure', position: 60 },
+  { slug: 'game_robot',              name: 'روبوتات',                   icon: 'android',       group: 'g_adventure', position: 61 },
+  { slug: 'game_dinosaur',           name: 'ديناصورات',                 icon: 'spark',         group: 'g_adventure', position: 62 },
+  { slug: 'game_match3',             name: 'مطابقة ثلاثة',              icon: 'grid',          group: 'g_puzzle',    position: 63 },
+  { slug: 'game_bubble',             name: 'فقاعات',                    icon: 'sparkle',       group: 'g_puzzle',    position: 64 },
+  { slug: 'game_mahjong',            name: 'ماهجونغ',                   icon: 'layers',        group: 'g_puzzle',    position: 65 },
+  { slug: 'game_solitaire',          name: 'سوليتير',                   icon: 'layers',        group: 'g_puzzle',    position: 66 },
+  { slug: 'game_sudoku',             name: 'سودوكو',                    icon: 'grid',          group: 'g_puzzle',    position: 67 },
+  { slug: 'game_crossword',          name: 'كلمات متقاطعة',             icon: 'edit',          group: 'g_puzzle',    position: 68 },
+  { slug: 'game_quiz',               name: 'مسابقات',                   icon: 'info',          group: 'g_puzzle',    position: 69 },
+  { slug: 'game_memory',             name: 'ذاكرة وتركيز',              icon: 'eye',           group: 'g_puzzle',    position: 70 },
+  { slug: 'game_math',               name: 'رياضيات وأرقام',            icon: 'grid',          group: 'g_puzzle',    position: 71 },
+  { slug: 'game_merge',              name: 'دمج وتطوير',                icon: 'layers',        group: 'g_puzzle',    position: 72 },
+  { slug: 'game_clicker',            name: 'نقر وتجميع',                icon: 'spark',         group: 'g_puzzle',    position: 73 },
+  { slug: 'game_basketball',         name: 'كرة سلة',                   icon: 'trophy',        group: 'g_sport',     position: 74 },
+  { slug: 'game_volleyball',         name: 'كرة طائرة',                 icon: 'trophy',        group: 'g_sport',     position: 75 },
+  { slug: 'game_tennis',             name: 'تنس',                       icon: 'trophy',        group: 'g_sport',     position: 76 },
+  { slug: 'game_golf',               name: 'غولف',                      icon: 'trophy',        group: 'g_sport',     position: 77 },
+  { slug: 'game_boxing',             name: 'ملاكمة',                    icon: 'shield',        group: 'g_sport',     position: 78 },
+  { slug: 'game_archery',            name: 'رماية وسهام',               icon: 'award',         group: 'g_sport',     position: 79 },
+  { slug: 'game_fishing',            name: 'صيد سمك',                   icon: 'compass',       group: 'g_sport',     position: 80 },
+  { slug: 'game_hunting',            name: 'صيد حيوانات',               icon: 'compass',       group: 'g_sport',     position: 81 },
+  { slug: 'game_skate',              name: 'تزلج ودراجات',              icon: 'truck',         group: 'g_sport',     position: 82 },
+  { slug: 'game_motorbike',          name: 'دراجات نارية',              icon: 'truck',         group: 'g_sport',     position: 83 },
+  { slug: 'game_offroad',            name: 'طرق وعرة',                  icon: 'truck',         group: 'g_sport',     position: 84 },
+  { slug: 'game_parking',            name: 'ركن السيارات',              icon: 'truck',         group: 'g_sport',     position: 85 },
+  { slug: 'game_train',              name: 'قطارات وسكك',               icon: 'truck',         group: 'g_strategy',  position: 86 },
+  { slug: 'game_ship',               name: 'سفن وقوارب',                icon: 'globe',         group: 'g_strategy',  position: 87 },
+  { slug: 'game_hospital',           name: 'مستشفى وعلاج',              icon: 'shieldCheck',   group: 'g_strategy',  position: 88 },
+  { slug: 'game_cooking',            name: 'طبخ ومطاعم',                icon: 'coffee',        group: 'g_strategy',  position: 89 },
+  { slug: 'game_fashion',            name: 'أزياء وتجميل',              icon: 'sparkle',       group: 'g_strategy',  position: 90 },
+  { slug: 'game_pet',                name: 'حيوانات أليفة',             icon: 'heart',         group: 'g_strategy',  position: 91 },
+  { slug: 'game_checkers',           name: 'دامة',                      icon: 'grid',          group: 'g_table',     position: 92 },
+  { slug: 'game_ludo',               name: 'لودو',                      icon: 'grid',          group: 'g_table',     position: 93 },
+  { slug: 'game_backgammon',         name: 'طاولة زهر',                 icon: 'layers',        group: 'g_table',     position: 94 },
+  { slug: 'game_poker',              name: 'بوكر',                      icon: 'layers',        group: 'g_table',     position: 95 },
+  { slug: 'game_rhythm',             name: 'إيقاع ورقص',                icon: 'music',         group: 'g_family',    position: 96 },
+  { slug: 'game_piano',              name: 'بيانو وآلات',               icon: 'music',         group: 'g_family',    position: 97 },
+  { slug: 'game_drawing',            name: 'رسم وتلوين',                icon: 'edit',          group: 'g_family',    position: 98 },
+  { slug: 'game_letters',            name: 'حروف وأبجدية',              icon: 'book',          group: 'g_family',    position: 99 },
+  { slug: 'game_gacha',              name: 'غاشا وسحب',                 icon: 'gift',          group: 'g_family',    position: 100 },
 ];
 
-// Combined list (legacy compatibility)
+// Combined list (legacy compatibility) — 200 categories total.
 export const DEFAULT_CATEGORIES: Category[] = [
   ...APP_CATEGORIES,
   ...GAME_CATEGORIES,

@@ -4857,3 +4857,55 @@ a.tab.active { text-decoration: none; }
   .gs-cat-card { padding: 14px 8px; }
   .gs-cat-card .gs-cat-nm { font-size: 13px; }
 }
+
+/* ---------- Install CTA: one fixed size in every language ----------
+ * Owner: «زر تثبيت ... عندما أرجعه إلى العربية يصبح حجمه كبير».
+ * .btn/.btn-lg sized themselves from padding + `line-height: normal`, so the
+ * box height followed whichever font actually rendered the label. Tajawal
+ * covers Arabic and Latin, but when it is unavailable (installed APK offline,
+ * Google Fonts blocked/slow) Arabic falls back to a system Naskh face whose
+ * ascent/descent are much taller than Roboto's — the Arabic button grew while
+ * the other languages stayed small. Pin the height, line-height and font-size
+ * so no font fallback can change the box, and keep the label on one line. */
+.d-actions .install-group .install-btn,
+.install-group .install-btn.btn-lg {
+  height: 45px;
+  min-height: 45px;
+  max-height: 45px;
+  padding-block: 0;
+  padding-inline: 26px;
+  font-size: 16px;
+  line-height: 1;
+  box-sizing: border-box;
+}
+.install-btn .install-label {
+  line-height: 1;
+  font-size: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  min-width: 0;
+}
+.install-btn .install-label .icon { width: 18px; height: 18px; flex: none; }
+/* The cancel/caret siblings share the row; match them so `align-items: stretch`
+   cannot pull the install button taller in any language. */
+.d-actions .install-group .download-cancel-btn,
+.d-actions .install-group .install-caret {
+  height: 45px; min-height: 45px; max-height: 45px;
+  padding-block: 0; box-sizing: border-box;
+}
+/* Same guarantee for the other install states on the detail page: the
+   downloaded/installed bar and the split update/uninstall pair. Longer Arabic
+   labels («إلغاء التثبيت», «تحديث التطبيق») must not make the row taller or
+   wrap to a second line than their Latin equivalents. */
+.detail .installed-actions .btn,
+.install-group.split-active .install-btn {
+  height: 45px; min-height: 45px; max-height: 45px;
+  padding-block: 0; padding-inline: 18px;
+  font-size: 15px; line-height: 1; box-sizing: border-box;
+}
+.detail .installed-actions .btn {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.detail .installed-actions .btn .icon { width: 18px; height: 18px; flex: none; }

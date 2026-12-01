@@ -2883,7 +2883,11 @@ const SETTING_DEFAULTS: Record<string, string> = {
   store_name: 'Golden Store', tagline: 'متجرك الذهبي للتطبيقات والألعاب',
   support_email: '', telegram_url: 'https://t.me/goldenstore_10', official_url: 'https://goldenstore.online',
   theme_default: 'dark', accent: 'gold', density: 'comfortable', default_language: 'ar',
-  default_type: 'app', default_category: 'tools', max_upload_mb: '200',
+  /* Upload ceiling. The multipart path carries 10 MB parts and re-signs them
+   * before expiry, so multi-GB APKs upload fine; 200 MB was an arbitrary guard
+   * that blocked large games. 10 GB = 1024 parts, well inside the server's
+   * 10000-part hard limit and small enough to sign in one create call. */
+  default_type: 'app', default_category: 'tools', max_upload_mb: '10240',
   allow_reviews: '1', show_download_counter: '1', require_login: '1',
   notify_new_publications: '1', push_enabled: '1', auto_notify_update: '0',
   quiet_start: '23', quiet_end: '7',

@@ -5287,9 +5287,15 @@
       e.preventDefault();
       const apkFiles = apkDz.getFiles();
       if (!apkFiles.length) { toast('يجب رفع ملف APK', 'error'); return; }
-      const maxMb = Number((window.GSSettings && window.GSSettings.get('max_upload_mb', '200')) || 200);
+      /* The ceiling is configurable in «الإعدادات ← أقصى حجم رفع (م.ب)».
+       * It defaulted to 200 MB, which blocked large games even though the
+       * multipart uploader handles multi-GB files (10 MB parts, re-signed
+       * before they expire). Default is now 10 GB. */
+      const maxMb = Number((window.GSSettings && window.GSSettings.get('max_upload_mb', '10240')) || 10240);
       if (apkFiles[0] && apkFiles[0].size > maxMb * 1024 * 1024) {
-        toast(`أقصى حجم مسموح: ${maxMb} م.ب`, 'error'); return;
+        const sizeMb = (apkFiles[0].size / (1024 * 1024)).toFixed(0);
+        toast(`حجم الملف ${sizeMb} م.ب يتجاوز الحدّ ${maxMb} م.ب. يمكنك رفع الحدّ من الإعدادات ← «أقصى حجم رفع (م.ب)».`, 'error');
+        return;
       }
       const data = Object.fromEntries(new FormData(form).entries());
       const submitBtn = form.querySelector('button[type=submit]');

@@ -515,8 +515,14 @@
   // A custom thumbnail uploaded from the admin panel wins; otherwise fall
   // back to YouTube's own poster. Both are drawn with the same card CSS.
   function videoThumbSrc(v, id) {
-    const custom = v && typeof v.thumb_url === 'string' && /^https?:\/\//i.test(v.thumb_url)
-      ? v.thumb_url.trim() : '';
+    /* The API serves custom thumbnails from our own origin as a ROOT-RELATIVE
+     * path (`/api/media/vthumb/…?w=720&v=…`), exactly like screenshots. The old
+     * guard accepted only absolute http(s) URLs, so every uploaded thumbnail
+     * was silently discarded and YouTube's own poster was shown instead — the
+     * admin panel displayed it correctly because it uses the path directly.
+     * Accept both forms; anything else (javascript:, blob:, empty) falls back. */
+    const raw = v && typeof v.thumb_url === 'string' ? v.thumb_url.trim() : '';
+    const custom = (/^https?:\/\//i.test(raw) || /^\/(?!\/)/.test(raw)) ? raw : '';
     return custom || videoThumb(id);
   }
 

@@ -1593,13 +1593,18 @@ async function aiTranslate(env: Env, text: string, target: string, src = 'ar'): 
             role: 'system',
             content: `You translate app-store listings from ${LANG_NAMES[src] || 'Arabic'} into ${name}. `
               + 'Keep game titles, brand and person names in their original Latin spelling. '
+              + 'NEVER substitute a different franchise, brand or person: if a title is written '
+              + 'in Arabic, translate that title literally — do not replace it with the name of '
+              + 'another game or series you know. '
               + 'Preserve the line breaks and the punctuation of the original. '
               + 'Output ONLY the translated text — no notes, no quotes, no explanation.',
           },
           { role: 'user', content: chunk },
         ],
         max_tokens: 1600,
-        temperature: 0.2,
+        // Deterministic: a listing must read the same on every visit, and a
+        // warmer sample is what invented a different franchise for a title.
+        temperature: 0,
       });
       const piece = cleanAiOut(String((res && (res.response ?? res.choices?.[0]?.message?.content)) || ''));
       // A refusal or an answer still in the source script is not a translation.

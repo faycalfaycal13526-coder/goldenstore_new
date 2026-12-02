@@ -1366,6 +1366,30 @@ async function queueContentTranslations(env: Env, texts: string[], hint = '') {
   }
 }
 
+/* The on-demand route only receives text, so it used to translate a listing
+ * with no idea which app it belonged to — and that is where the invented
+ * titles came from. Resolve the text back to its catalogue item and reuse that
+ * item's own name as the anchor, exactly like the queue does. */
+let anchorCache: { ts: number; map: Map<string, string> } | null = null;
+async function contentAnchor(env: Env, normText: string): Promise<string> {
+  const now = Date.now();
+  if (!anchorCache || (now - anchorCache.ts) > 10 * 60 * 1000) {
+    const map = new Map<string, string>();
+    try {
+      const rows: any = await env.DB.prepare('SELECT name, description, short_description FROM apps LIMIT 500').all();
+      for (const r of (rows?.results || [])) {
+        const nm = String(r.name || '');
+        for (const t of [r.name, r.description, r.short_description]) {
+          const k = contentNorm(String(t || ''));
+          if (k.length >= 2 && nm) map.set(k, nm);
+        }
+      }
+    } catch { /* no anchor available: translate without it */ }
+    anchorCache = { ts: now, map };
+  }
+  return anchorCache.map.get(normText) || '';
+}
+
 async function drainWarmQueue(env: Env, limit = 12) {
   const db: any = env.DB;
   if (!db) return;
@@ -1385,6 +1409,9 @@ async function drainWarmQueue(env: Env, limit = 12) {
         await db.prepare('DELETE FROM i18n_warm WHERE id = ?').bind(row.id).run();
       } catch { /* retried next tick */ }
     } else {
+      // Model briefly unavailable: stop this tick WITHOUT spending the remaining
+      // rows' attempts, so one error cannot exhaust the whole batch.
+      if (Date.now() < aiBackoffUntil) break;
       // Give up after 8 attempts so a permanently untranslatable string cannot
       // occupy the queue forever; the storefront still shows the original.
       try {
@@ -1628,7 +1655,7 @@ async function aiTranslate(env: Env, text: string, target: string, src = 'ar', h
     return { tr, why: tr ? 'ok' : 'unchanged' };
   } catch (e: any) {
     // Model busy / quota: back off briefly instead of hammering it per item.
-    aiBackoffUntil = Date.now() + 60 * 1000;
+    aiBackoffUntil = Date.now() + 20 * 1000;
     return { tr: null, why: `err/${String((e && e.message) || e).slice(0, 50)}` };
   }
 }
@@ -1698,7 +1725,7 @@ app.post('/translate', async (c) => {
         return;
       }
       const steps: string[] = [];
-      const tr = await translateOne(item.text, target, debug ? steps : undefined, source, c.env);
+      const tr = await translateOne(item.text, target, debug ? steps : undefined, source, c.env, await contentAnchor(c.env, contentNorm(item.text)));
       out[item.i] = tr || item.text;
       if (debug) diag.push({ src: item.text, steps, translated: !!tr });
       // Persist only real translations. INSERT OR REPLACE overwrites stale
@@ -1759,7 +1786,7 @@ app.post('/i18n-content', async (c) => {
 
   for (let k = 0; k < live.length; k += 6) {
     await Promise.all(live.slice(k, k + 6).map(async (item) => {
-      const tr = await translateOne(item.text, item.target, undefined, src, c.env);
+      const tr = await translateOne(item.text, item.target, undefined, src, c.env, await contentAnchor(c.env, item.text));
       if (!tr) return;
       t[item.k] = tr;
       try {

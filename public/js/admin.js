@@ -5414,6 +5414,9 @@
          * exactly which picture did not go up instead of a bare «فشل». */
         const imageTrouble = [];
         const videoTrouble = [];
+        // Post-upload verification notes: reported to the owner, never a reason
+        // to hide an app whose files are already in the bucket.
+        const verifyWarnings = [];
         const attach = async (kind, file, idx, list, call) => {
           try {
             const key = await r2Upload(file, kind, slugHint, (r) => (kind === 'icon' ? iconDz : kind === 'feature' ? featDz : ssDz).setProgress(idx, r));
@@ -5447,8 +5450,18 @@
         if (ssKeys.length) {
           try {
             const ssRes = await api(`/api/admin/apps/${newId}/screenshots`, { method: 'POST', timeoutMs: 120000, body: { screenshot_keys: ssKeys } });
-            if (ssRes && Array.isArray(ssRes.missing) && ssRes.missing.length) {
-              imageTrouble.push({ kind: 'screenshot', message: 'بعض الصور لم تصل إلى التخزين' });
+            /* The server re-checks every stored picture after attaching. That
+             * sweep is a REPORT, not proof the upload failed: a momentary R2
+             * hiccup used to land here and strand a fully uploaded app as a
+             * draft («الملف في R2 لكن اللوحة تقول مسودة»). Count what actually
+             * attached; only a real upload/attach failure keeps it a draft. */
+            const attached = ((ssRes && ssRes.added) || []).length + ((ssRes && ssRes.replaced) || []).length;
+            const unverified = ((ssRes && ssRes.missing) || []).length + ((ssRes && ssRes.failed) || []).length;
+            if (unverified && !attached) {
+              imageTrouble.push({ kind: 'screenshot', message: 'تعذّر التحقق من الصور في التخزين' });
+            } else if (unverified) {
+              verifyWarnings.push(`${unverified} صورة تعذّر التحقق منها`);
+              reportUploadDiag({ phase: 'publish', step: 'screenshots_verify', app: data.name, attached, unverified });
             }
           } catch (e) {
             imageTrouble.push({ kind: 'screenshot', message: publishErrorText(e, 'screenshots', data.name) });
@@ -5489,9 +5502,10 @@
           return;
         }
         const res = { id: newId, slug: created.slug, notified: announced };
-        if (videoTrouble.length) {
-          toast('تم نشر التطبيق، لكن بعض الفيديو لم يُضف: '
-            + videoTrouble.map((x) => x.message).filter((m, i2, a2) => a2.indexOf(m) === i2).join(' — '), 'error');
+        const notes = [...verifyWarnings,
+          ...videoTrouble.map((x) => x.message).filter((m, i2, a2) => a2.indexOf(m) === i2)];
+        if (notes.length) {
+          toast('تم نشر التطبيق، مع ملاحظة: ' + notes.join(' — '), 'info');
         } else {
           toast('تم رفع التطبيق بنجاح', 'success');
         }
@@ -5632,6 +5646,27 @@
       const { app, screenshots, videos = [] } = await api(`/api/admin/apps/${id}`);
       body.innerHTML = '';
 
+      /* A draft used to be a dead end: the create flow was the ONLY caller of
+       * /publish, so an item parked as a draft had no publish button anywhere on
+       * its own page. Give the owner a direct «نشر الآن» here, shown only while
+       * the item is not published, with the real reason if it cannot go live. */
+      const pubStatus = String((app.publication && app.publication.status) || app.status || '').toLowerCase();
+      const isDraft = pubStatus !== 'published';
+      const publishBtn = el('button', {
+        class: 'btn btn-primary btn-sm', type: 'button',
+        onclick: async () => {
+          publishBtn.disabled = true;
+          try {
+            const r = await api(`/api/admin/apps/${id}/publish`, { method: 'POST', timeoutMs: 60000 });
+            toast(r && r.notified ? 'تم نشر التطبيق وإرسال الإشعار' : 'تم نشر التطبيق', 'success');
+            renderEditApp(body, id);
+          } catch (e) {
+            publishBtn.disabled = false;
+            toast(publishErrorText(e, 'create', app.name), 'error');
+          }
+        },
+      }, ico('upload'), t('نشر الآن'));
+
       // Header
       body.append(
         el('div', { class: 'flex gap-md mt-md', style: 'align-items:center;' },
@@ -5639,10 +5674,16 @@
             ico('arrowRight'), 'العودة'),
           el('h2', { class: 'section-title' }, app.name),
           el('span', { class: 'right' },
+            isDraft ? el('span', { class: 'admin-order-meta', style: 'margin-inline-end:8px;' }, t('مسودة')) : null,
+            isDraft ? publishBtn : null,
             el('a', { class: 'btn btn-secondary btn-sm', href: `/app?slug=${app.slug}`, target: '_blank' }, ico('external'), 'عرض في المتجر'),
           ),
         ),
       );
+      if (isDraft) {
+        body.append(el('div', { class: 'hint', style: 'margin-top:6px;' },
+          'هذا العنصر مسودة ولا يظهر في المتجر. اضغط «نشر الآن» لإظهاره — يتطلب ملف APK وصورة أيقونة.'));
+      }
 
       // Metadata form
       const form = el('form', { class: 'form', onsubmit: async (e) => {

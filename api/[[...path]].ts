@@ -3729,7 +3729,17 @@ app.get('/admin/apps/:id', async (c) => {
   if (!doc) return c.json({ error: 'not_found' }, 404);
   const ss = await c.env.DB.prepare('SELECT * FROM screenshots WHERE app_id = ? ORDER BY position ASC').bind(doc.id).all();
   const videos = await videosFor(c.env, doc.id);
-  return c.json({ app: { ...appPublic(doc, true), icon_url: icon_url(doc.icon_key, c.env), feature_url: feature_url(doc.feature_key, c.env) }, screenshots: (ss.results || []).map((s: any) => ({ ...s, url: icon_url(s.r2_key, c.env) })), videos });
+  /* The console needs to know whether this item is live: an item parked as a
+   * draft gets a «نشر الآن» button on its own page instead of being a dead end.
+   * No publication row means it was never published. */
+  await ensureConsoleTables(c.env.DB);
+  const pub: any = await c.env.DB.prepare('SELECT status, publish_at FROM app_publication WHERE slug = ?')
+    .bind(doc.slug).first().catch(() => null);
+  const publication = {
+    status: String(pub?.status || 'draft'),
+    publish_at: Number(pub?.publish_at || 0) || 0,
+  };
+  return c.json({ app: { ...appPublic(doc, true), icon_url: icon_url(doc.icon_key, c.env), feature_url: feature_url(doc.feature_key, c.env), publication }, screenshots: (ss.results || []).map((s: any) => ({ ...s, url: icon_url(s.r2_key, c.env) })), videos });
 });
 
 // Uploads (R2)

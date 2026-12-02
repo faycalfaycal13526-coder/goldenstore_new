@@ -309,20 +309,31 @@ export async function r2AbortMultipartUploadByKey(env: Env, key: string, uploadI
 export async function r2Head(
   env: Env, key: string,
 ): Promise<{ size: number; contentType: string; etag?: string | null } | null> {
-  try {
-    const response = await clientFor(env).fetch(objectUrl(env, key), { method: 'HEAD' });
-    if (!response.ok) return null;
-    return {
-      size: Number(response.headers.get('content-length') || 0),
-      contentType: response.headers.get('content-type') || 'application/octet-stream',
-      // R2 answers with an ETag for every object. The storage sweep uses it as a
-      // content fingerprint: two keys with the same ETag and size are the same
-      // file, without downloading either of them.
-      etag: response.headers.get('etag'),
-    };
-  } catch {
-    return null;
+  /* A single transient failure used to look exactly like «object does not
+   * exist». The publish flow reads that null as a dead picture and keeps a
+   * perfectly uploaded app as a draft — the owner's report: the files were in
+   * R2 yet the panel said «مسودة». Retry a few times before concluding, so a
+   * momentary network/5xx blip no longer strands a publish. The null contract
+   * is unchanged for every existing caller. */
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await clientFor(env).fetch(objectUrl(env, key), { method: 'HEAD' });
+      if (response.ok) {
+        return {
+          size: Number(response.headers.get('content-length') || 0),
+          contentType: response.headers.get('content-type') || 'application/octet-stream',
+          // R2 answers with an ETag for every object. The storage sweep uses it
+          // as a content fingerprint: two keys with the same ETag and size are
+          // the same file, without downloading either of them.
+          etag: response.headers.get('etag'),
+        };
+      }
+      // Definitive «not there» — no amount of retrying will change it.
+      if (response.status === 404 || response.status === 403) return null;
+    } catch { /* transient: fall through to the retry */ }
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
   }
+  return null;
 }
 
 // --- Multipart upload helpers for large files ---

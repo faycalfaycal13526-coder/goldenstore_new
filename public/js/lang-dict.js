@@ -4,6 +4,7 @@
   "use strict";
   window.GS_DICT = {
     // ---- Store categories & browsing groups (Play-Store taxonomy) ----
+    'نشر الآن': { en: 'Publish now', fr: 'Publier maintenant', es: 'Publicar ahora', tr: 'Şimdi yayınla', de: 'Jetzt veröffentlichen', pt: 'Publicar agora', ru: 'Опубликовать сейчас', hi: 'अभी प्रकाशित करें', zh: '立即发布' },
     'مواقيت الصلاة': { en: 'Prayer times', fr: 'Heures de prière', es: 'Horarios de oración', tr: 'Namaz vakitleri', de: 'Gebetszeiten', pt: 'Horários de oração', ru: 'Время намаза', hi: 'नमाज़ का समय', zh: '礼拜时间' },
     'اتجاه القبلة': { en: 'Qibla direction', fr: 'Direction de la Qibla', es: 'Dirección de la Qibla', tr: 'Kıble yönü', de: 'Qibla-Richtung', pt: 'Direção da Qibla', ru: 'Направление Киблы', hi: 'क़िबला दिशा', zh: '朝向指引' },
     'أذكار وأدعية': { en: 'Hadith & supplications', fr: 'Hadith et invocations', es: 'Hadices y súplicas', tr: 'Hadis ve dualar', de: 'Hadithe & Bittgebete', pt: 'Hadith e súplicas', ru: 'Хадисы и дуа', hi: 'हदीस और दुआएँ', zh: '圣训与祈祷' },

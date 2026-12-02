@@ -1330,9 +1330,12 @@ async function ensureWarmQueue(db: any) {
       src TEXT,
       target TEXT,
       tries INTEGER DEFAULT 0,
-      ts INTEGER
+      ts INTEGER,
+      hint TEXT
     )`).run();
   } catch { /* best-effort */ }
+  // Table created before the anchor existed.
+  try { await db.prepare('ALTER TABLE i18n_warm ADD COLUMN hint TEXT').run(); } catch { /* already there */ }
 }
 
 // Must match cNorm() in public/js/lang.js exactly, or the warmed cache id will
@@ -1341,7 +1344,7 @@ function contentNorm(t: string): string {
   return String(t == null ? '' : t).replace(/[\u200e\u200f\u061c]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-async function queueContentTranslations(env: Env, texts: string[]) {
+async function queueContentTranslations(env: Env, texts: string[], hint = '') {
   const db: any = env.DB;
   if (!db) return;
   await ensureTranslateCache(db);
@@ -1356,8 +1359,8 @@ async function queueContentTranslations(env: Env, texts: string[]) {
       try {
         const hit: any = await db.prepare('SELECT out FROM i18n_cache WHERE id = ?').bind(id).first();
         if (hit && hit.out && hit.out !== text) continue;   // already translated
-        await db.prepare('INSERT OR IGNORE INTO i18n_warm (id, text, src, target, tries, ts) VALUES (?, ?, ?, ?, 0, ?)')
-          .bind(id, text, src, target, nowSec()).run();
+        await db.prepare('INSERT OR IGNORE INTO i18n_warm (id, text, src, target, tries, ts, hint) VALUES (?, ?, ?, ?, 0, ?, ?)')
+          .bind(id, text, src, target, nowSec(), hint || null).run();
       } catch { /* best-effort */ }
     }
   }
@@ -1370,11 +1373,11 @@ async function drainWarmQueue(env: Env, limit = 12) {
   await ensureWarmQueue(db);
   let rows: any = null;
   try {
-    rows = await db.prepare('SELECT id, text, src, target, tries FROM i18n_warm WHERE tries < 8 ORDER BY ts ASC LIMIT ?')
+    rows = await db.prepare('SELECT id, text, src, target, tries, hint FROM i18n_warm WHERE tries < 8 ORDER BY ts ASC LIMIT ?')
       .bind(limit).all();
   } catch { return; }
   for (const row of (rows?.results || [])) {
-    const tr = await translateOne(String(row.text), String(row.target), undefined, String(row.src), env);
+    const tr = await translateOne(String(row.text), String(row.target), undefined, String(row.src), env, String(row.hint || ''));
     if (tr && tr !== row.text) {
       try {
         await db.prepare('INSERT OR REPLACE INTO i18n_cache (id, target, src, out, ts) VALUES (?, ?, ?, ?, ?)')
@@ -1417,9 +1420,10 @@ async function warmStoreContent(env: Env, perTick = 3) {
     } catch { /* best-effort */ }
     return;
   }
-  const texts: string[] = [];
-  for (const r of list) texts.push(String(r.name || ''), String(r.description || r.short_description || ''));
-  await queueContentTranslations(env, texts);
+  for (const r of list) {
+    await queueContentTranslations(env,
+      [String(r.name || ''), String(r.description || r.short_description || '')], String(r.name || ''));
+  }
   try {
     await db.prepare("INSERT INTO admin_preferences (key, value, updated_at) VALUES ('i18n_warm_cursor', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
       .bind(String(cursor + list.length), nowSec()).run();
@@ -1577,7 +1581,7 @@ function cleanAiOut(raw: string): string {
   return out;
 }
 
-async function aiTranslate(env: Env, text: string, target: string, src = 'ar'): Promise<TrResult> {
+async function aiTranslate(env: Env, text: string, target: string, src = 'ar', hint = ''): Promise<TrResult> {
   if (!env || !env.AI || typeof env.AI.run !== 'function') return { tr: null, why: 'no-binding' };
   if (Date.now() < aiBackoffUntil) return { tr: null, why: 'backoff' };
   const name = LANG_NAMES[target];
@@ -1597,7 +1601,11 @@ async function aiTranslate(env: Env, text: string, target: string, src = 'ar'): 
               + 'in Arabic, translate that title literally — do not replace it with the name of '
               + 'another game or series you know. '
               + 'Preserve the line breaks and the punctuation of the original. '
-              + 'Output ONLY the translated text — no notes, no quotes, no explanation.',
+              + 'Output ONLY the translated text — no notes, no quotes, no explanation.'
+              // The listing's own title, straight from the catalogue. Without it
+              // the model rendered the Arabic title of «Getting Over It» as the
+              // unrelated cartoon «Ben 10» in Turkish.
+              + (hint ? ` This listing is for the app/game titled "${hint}". Whenever the text refers to that title, use exactly "${hint}" — never a different game or series.` : ''),
           },
           { role: 'user', content: chunk },
         ],
@@ -1625,7 +1633,7 @@ async function aiTranslate(env: Env, text: string, target: string, src = 'ar'): 
   }
 }
 
-async function translateOne(text: string, target: string, steps?: string[], src = 'ar', env?: Env): Promise<string | null> {
+async function translateOne(text: string, target: string, steps?: string[], src = 'ar', env?: Env, hint = ''): Promise<string | null> {
   // Translating a language into itself is a no-op. Sending it to a provider is
   // what produced the «e» corruption: Google answered with its own block page
   // and the parse produced a single letter, which was then cached as a real
@@ -1634,7 +1642,7 @@ async function translateOne(text: string, target: string, steps?: string[], src 
   // Workers AI FIRST: it is the only provider not blocked from this egress, so
   // trying the 429-ing Google hosts first only added latency to every item.
   if (env && env.AI) {
-    const r = await aiTranslate(env, text, target, src);
+    const r = await aiTranslate(env, text, target, src, hint);
     if (steps) steps.push(`aiTranslate=${r.tr ? 'ok' : r.why}`);
     if (r.tr) return r.tr;
   }
@@ -4426,7 +4434,7 @@ app.patch('/admin/apps/:id', async (c) => {
    * falls back to on-demand translation until then. */
   if (changedFields.some((k) => k === 'name' || k === 'description' || k === 'short_description')) {
     try {
-      const warm = () => queueContentTranslations(c.env, [String(name || ''), String(description || short_description || '')])
+      const warm = () => queueContentTranslations(c.env, [String(name || ''), String(description || short_description || '')], String(name || ''))
         .then(() => drainWarmQueue(c.env, 20));
       const ctx: any = c.executionCtx;
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(warm());
@@ -4630,7 +4638,7 @@ app.post('/admin/apps/:id/publish', async (c) => {
    * live, so the first visitor already reads it in their own language instead
    * of triggering (and waiting on) a provider that may be rate-limited. */
   try {
-    const warm = () => queueContentTranslations(c.env, [String(row.name || ''), String(row.description || row.short_description || '')])
+    const warm = () => queueContentTranslations(c.env, [String(row.name || ''), String(row.description || row.short_description || '')], String(row.name || ''))
       .then(() => drainWarmQueue(c.env, 20));
     const ctx: any = c.executionCtx;
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(warm());

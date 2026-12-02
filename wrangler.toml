@@ -66,6 +66,11 @@ CF_ZONE_ID = "82b8bc2ce85467ebf142cd63469b8d6e"
 # ============================================================
 # D1 Database Binding
 # ============================================================
+# Workers AI: translation of store content (names, descriptions) into the 9
+# store languages. Same account, no external API key, no shared-IP quota.
+[ai]
+binding = "AI"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "goldenstore-db"

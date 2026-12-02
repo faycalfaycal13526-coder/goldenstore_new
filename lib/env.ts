@@ -15,6 +15,13 @@ export interface Env {
   FIREBASE_PRIVATE_KEY_BASE64?: string;
   FIREBASE_SERVICE_ACCOUNT?: string;
 
+  /* Workers AI binding (wrangler.toml [ai]). Store content — app/game names and
+   * descriptions — is machine translated. The public Google endpoints answer
+   * 429 from Cloudflare egress IPs, so a NEW description had no working
+   * provider at all and stayed in its original language. Workers AI runs on
+   * this account, with no third-party quota, and is the reliable path. */
+  AI?: any;
+
   R2_ACCOUNT_ID?: string;
   R2_ACCESS_KEY_ID?: string;
   R2_SECRET_ACCESS_KEY?: string;

@@ -1313,6 +1313,119 @@ async function ensureTranslateCache(db: any) {
   } catch { /* table already exists / D1 unavailable: still serve translations */ }
 }
 
+/* ---- Pre-translation queue ----------------------------------------------
+ * A visitor should never be the one who triggers (and waits for) a
+ * translation. When an item is published — or its name/description is edited —
+ * every store language is queued here and the five-minute cron drains it, retrying
+ * until it lands. The cache key is the SAME normalised text the browser sends
+ * (see cNorm in lang.js), so the warm row is the row the page looks up. */
+let warmReady = false;
+async function ensureWarmQueue(db: any) {
+  if (!db || warmReady) return;
+  warmReady = true;
+  try {
+    await db.prepare(`CREATE TABLE IF NOT EXISTS i18n_warm (
+      id TEXT PRIMARY KEY,
+      text TEXT,
+      src TEXT,
+      target TEXT,
+      tries INTEGER DEFAULT 0,
+      ts INTEGER
+    )`).run();
+  } catch { /* best-effort */ }
+}
+
+// Must match cNorm() in public/js/lang.js exactly, or the warmed cache id will
+// never be the id the storefront asks for.
+function contentNorm(t: string): string {
+  return String(t == null ? '' : t).replace(/[\u200e\u200f\u061c]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+async function queueContentTranslations(env: Env, texts: string[]) {
+  const db: any = env.DB;
+  if (!db) return;
+  await ensureTranslateCache(db);
+  await ensureWarmQueue(db);
+  for (const raw of texts) {
+    const text = contentNorm(raw);
+    if (!text || text.length < 2 || text.length > 1200) continue;
+    const src = ARABIC_CHARS.test(text) ? 'ar' : 'en';
+    for (const target of SUPPORTED_TARGETS) {
+      if (target === src) continue;
+      const id = await sha1Hex(src + '::' + target + '::' + text);
+      try {
+        const hit: any = await db.prepare('SELECT out FROM i18n_cache WHERE id = ?').bind(id).first();
+        if (hit && hit.out && hit.out !== text) continue;   // already translated
+        await db.prepare('INSERT OR IGNORE INTO i18n_warm (id, text, src, target, tries, ts) VALUES (?, ?, ?, ?, 0, ?)')
+          .bind(id, text, src, target, nowSec()).run();
+      } catch { /* best-effort */ }
+    }
+  }
+}
+
+async function drainWarmQueue(env: Env, limit = 12) {
+  const db: any = env.DB;
+  if (!db) return;
+  await ensureTranslateCache(db);
+  await ensureWarmQueue(db);
+  let rows: any = null;
+  try {
+    rows = await db.prepare('SELECT id, text, src, target, tries FROM i18n_warm WHERE tries < 8 ORDER BY ts ASC LIMIT ?')
+      .bind(limit).all();
+  } catch { return; }
+  for (const row of (rows?.results || [])) {
+    const tr = await translateOne(String(row.text), String(row.target), undefined, String(row.src), env);
+    if (tr && tr !== row.text) {
+      try {
+        await db.prepare('INSERT OR REPLACE INTO i18n_cache (id, target, src, out, ts) VALUES (?, ?, ?, ?, ?)')
+          .bind(row.id, row.target, row.text, tr, nowSec()).run();
+        await db.prepare('DELETE FROM i18n_warm WHERE id = ?').bind(row.id).run();
+      } catch { /* retried next tick */ }
+    } else {
+      // Give up after 8 attempts so a permanently untranslatable string cannot
+      // occupy the queue forever; the storefront still shows the original.
+      try {
+        await db.prepare('UPDATE i18n_warm SET tries = tries + 1, ts = ? WHERE id = ?').bind(nowSec(), row.id).run();
+        if (Number(row.tries) + 1 >= 8) await db.prepare('DELETE FROM i18n_warm WHERE id = ?').bind(row.id).run();
+      } catch { /* best-effort */ }
+    }
+  }
+}
+
+/* Walk the whole catalogue a few items per tick, so items published BEFORE this
+ * existed are pre-translated too — the owner asked for «all of them», not just
+ * the next upload. A cursor in admin_preferences keeps the walk cheap and
+ * rotating instead of re-scanning every app on every tick. */
+async function warmStoreContent(env: Env, perTick = 3) {
+  const db: any = env.DB;
+  if (!db) return;
+  let cursor = 0;
+  try {
+    const row: any = await db.prepare("SELECT value FROM admin_preferences WHERE key = 'i18n_warm_cursor'").first();
+    cursor = Number(row?.value || 0) || 0;
+  } catch { /* start at the beginning */ }
+  let rows: any = null;
+  try {
+    rows = await db.prepare('SELECT name, description, short_description FROM apps ORDER BY created_at ASC, id ASC LIMIT ? OFFSET ?')
+      .bind(perTick, cursor).all();
+  } catch { return; }
+  const list = rows?.results || [];
+  if (!list.length) {
+    try {
+      await db.prepare("INSERT INTO admin_preferences (key, value, updated_at) VALUES ('i18n_warm_cursor', '0', ?) ON CONFLICT(key) DO UPDATE SET value = '0', updated_at = excluded.updated_at")
+        .bind(nowSec()).run();
+    } catch { /* best-effort */ }
+    return;
+  }
+  const texts: string[] = [];
+  for (const r of list) texts.push(String(r.name || ''), String(r.description || r.short_description || ''));
+  await queueContentTranslations(env, texts);
+  try {
+    await db.prepare("INSERT INTO admin_preferences (key, value, updated_at) VALUES ('i18n_warm_cursor', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+      .bind(String(cursor + list.length), nowSec()).run();
+  } catch { /* best-effort */ }
+}
+
 const ARABIC_CHARS = /[\u0600-\u06FF]/;
 let gtxBackoffUntil = 0;
 // All external providers rate-limit shared Cloudflare egress IPs with HTTP 429.
@@ -1384,7 +1497,12 @@ async function gtxTranslate(text: string, target: string): Promise<TrResult> {
 // Last resort: anonymous MyMemory quota is per-IP, so it can be exhausted on
 // shared Cloudflare egress IPs. Arabic-only and short strings only.
 async function memoryTranslate(text: string, target: string): Promise<TrResult> {
-  if (!ARABIC_CHARS.test(text) || encodeURIComponent(text).length > 450) {
+  /* MyMemory's limit is 500 BYTES of UTF-8, not 450 characters of percent
+   * encoding. Arabic costs 9 encoded characters per letter, so a 91-letter
+   * description (159 real bytes — well inside the limit) measured 469 and was
+   * skipped. Every new Arabic description therefore lost its last provider. */
+  const bytes = new TextEncoder().encode(text).length;
+  if (!ARABIC_CHARS.test(text) || bytes > 500) {
     return { tr: null, why: 'skipped' };
   }
   try {
@@ -1403,12 +1521,118 @@ async function memoryTranslate(text: string, target: string): Promise<TrResult> 
   } catch (e: any) { return { tr: null, why: `err/${String(e && e.message || e).slice(0, 60)}` }; }
 }
 
-async function translateOne(text: string, target: string, steps?: string[], src = 'ar'): Promise<string | null> {
+/* ---- Workers AI: the provider that always answers ------------------------
+ * Both Google hosts answer HTTP 429 from Cloudflare's shared egress IPs and
+ * MyMemory's anonymous quota is per-IP, so a NEWLY published description had
+ * no working provider: old items showed translated (their rows were cached
+ * when Google still answered) while every new item stayed in Arabic. That is
+ * exactly the owner's report — Minecraft translated, Getting Over It not.
+ *
+ * Workers AI runs inside this account: no third-party key, no shared-IP
+ * quota, ~1 s per call, and it keeps proper nouns («Bennett Foddy») intact.
+ * Results are cached permanently in i18n_cache, so each text × language is
+ * translated once, ever. */
+const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+const LANG_NAMES: Record<string, string> = {
+  en: 'English', fr: 'French', es: 'Spanish', tr: 'Turkish', de: 'German',
+  pt: 'Portuguese', ru: 'Russian', hi: 'Hindi', zh: 'Simplified Chinese', ar: 'Arabic',
+};
+let aiBackoffUntil = 0;
+
+// Split on paragraph/sentence boundaries so one call never has to produce more
+// output than the model will return in a single answer.
+function aiChunks(text: string, max = 1400): string[] {
+  const src = String(text || '');
+  if (src.length <= max) return [src];
+  const parts: string[] = [];
+  let buf = '';
+  for (const piece of src.split(/(\n+)/)) {
+    if ((buf + piece).length <= max) { buf += piece; continue; }
+    if (buf) { parts.push(buf); buf = ''; }
+    if (piece.length <= max) { buf = piece; continue; }
+    // A single very long paragraph: cut at sentence ends, then hard-cut.
+    let rest = piece;
+    while (rest.length > max) {
+      const window = rest.slice(0, max);
+      const cut = Math.max(window.lastIndexOf('. '), window.lastIndexOf('۔ '), window.lastIndexOf('، '), window.lastIndexOf(' '));
+      const at = cut > max * 0.5 ? cut + 1 : max;
+      parts.push(rest.slice(0, at));
+      rest = rest.slice(at);
+    }
+    buf = rest;
+  }
+  if (buf) parts.push(buf);
+  return parts.filter((p) => p.trim());
+}
+
+function cleanAiOut(raw: string): string {
+  let out = String(raw || '').trim();
+  // Strip a fenced block or a «Translation:» preamble if the model adds one.
+  out = out.replace(/^```[a-z]*\s*/i, '').replace(/```$/, '').trim();
+  out = out.replace(/^(translation|here is the translation|translated text)\s*[:：]\s*/i, '').trim();
+  // A model sometimes wraps the whole answer in quotes; drop only a full wrap.
+  if ((out.startsWith('"') && out.endsWith('"')) || (out.startsWith('«') && out.endsWith('»'))) {
+    out = out.slice(1, -1).trim();
+  }
+  return out;
+}
+
+async function aiTranslate(env: Env, text: string, target: string, src = 'ar'): Promise<TrResult> {
+  if (!env || !env.AI || typeof env.AI.run !== 'function') return { tr: null, why: 'no-binding' };
+  if (Date.now() < aiBackoffUntil) return { tr: null, why: 'backoff' };
+  const name = LANG_NAMES[target];
+  if (!name) return { tr: null, why: 'lang' };
+  const chunks = aiChunks(text);
+  if (chunks.length > 8) return { tr: null, why: 'too-long' };
+  const out: string[] = [];
+  try {
+    for (const chunk of chunks) {
+      const res: any = await env.AI.run(AI_MODEL, {
+        messages: [
+          {
+            role: 'system',
+            content: `You translate app-store listings from ${LANG_NAMES[src] || 'Arabic'} into ${name}. `
+              + 'Keep game titles, brand and person names in their original Latin spelling. '
+              + 'Preserve the line breaks and the punctuation of the original. '
+              + 'Output ONLY the translated text — no notes, no quotes, no explanation.',
+          },
+          { role: 'user', content: chunk },
+        ],
+        max_tokens: 1600,
+        temperature: 0.2,
+      });
+      const piece = cleanAiOut(String((res && (res.response ?? res.choices?.[0]?.message?.content)) || ''));
+      // A refusal or an answer still in the source script is not a translation.
+      if (!piece) return { tr: null, why: 'empty' };
+      if (target !== 'ar' && ARABIC_CHARS.test(piece) && ARABIC_CHARS.test(chunk)) {
+        const ratio = (piece.match(/[\u0600-\u06FF]/g) || []).length / Math.max(1, piece.length);
+        if (ratio > 0.2) return { tr: null, why: 'still-arabic' };
+      }
+      out.push(piece);
+    }
+    const joined = out.join('\n\n');
+    const tr = plausibleTranslation(text, joined);
+    return { tr, why: tr ? 'ok' : 'unchanged' };
+  } catch (e: any) {
+    // Model busy / quota: back off briefly instead of hammering it per item.
+    aiBackoffUntil = Date.now() + 60 * 1000;
+    return { tr: null, why: `err/${String((e && e.message) || e).slice(0, 50)}` };
+  }
+}
+
+async function translateOne(text: string, target: string, steps?: string[], src = 'ar', env?: Env): Promise<string | null> {
   // Translating a language into itself is a no-op. Sending it to a provider is
   // what produced the «e» corruption: Google answered with its own block page
   // and the parse produced a single letter, which was then cached as a real
   // translation. Return the text untouched so callers keep the original.
   if (target === src) { if (steps) steps.push('noop=same-language'); return String(text || ''); }
+  // Workers AI FIRST: it is the only provider not blocked from this egress, so
+  // trying the 429-ing Google hosts first only added latency to every item.
+  if (env && env.AI) {
+    const r = await aiTranslate(env, text, target, src);
+    if (steps) steps.push(`aiTranslate=${r.tr ? 'ok' : r.why}`);
+    if (r.tr) return r.tr;
+  }
   const providers = [chromeTranslate, gtxTranslate, memoryTranslate];
   for (const p of providers) {
     const r = p === chromeTranslate ? await p(text, target, src) : await p(text, target);
@@ -1461,7 +1685,7 @@ app.post('/translate', async (c) => {
         return;
       }
       const steps: string[] = [];
-      const tr = await translateOne(item.text, target, debug ? steps : undefined, source);
+      const tr = await translateOne(item.text, target, debug ? steps : undefined, source, c.env);
       out[item.i] = tr || item.text;
       if (debug) diag.push({ src: item.text, steps, translated: !!tr });
       // Persist only real translations. INSERT OR REPLACE overwrites stale
@@ -1522,7 +1746,7 @@ app.post('/i18n-content', async (c) => {
 
   for (let k = 0; k < live.length; k += 6) {
     await Promise.all(live.slice(k, k + 6).map(async (item) => {
-      const tr = await translateOne(item.text, item.target, undefined, src);
+      const tr = await translateOne(item.text, item.target, undefined, src, c.env);
       if (!tr) return;
       t[item.k] = tr;
       try {
@@ -4192,6 +4416,19 @@ app.patch('/admin/apps/:id', async (c) => {
     ['version_name', old.version_name, newNameVer],
   ].filter(([, a, b]) => String(a ?? '') !== String(b ?? '')).map(([k]) => k);
 
+  /* Edited wording must be re-translated, not served from the old cache row.
+   * Queue the new text for every language; the cron drains it and the page
+   * falls back to on-demand translation until then. */
+  if (changedFields.some((k) => k === 'name' || k === 'description' || k === 'short_description')) {
+    try {
+      const warm = () => queueContentTranslations(c.env, [String(name || ''), String(description || short_description || '')])
+        .then(() => drainWarmQueue(c.env, 20));
+      const ctx: any = c.executionCtx;
+      if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(warm());
+      else await warm();
+    } catch { /* cron sweep covers it */ }
+  }
+
   await c.env.DB.prepare(`UPDATE apps SET name=?, name_lower=?, search_terms=?, package_name=?, short_description=?, description=?, category=?, type=?, developer=?, version_name=?, version_code=?, min_sdk=?, updated_at=? WHERE id=?`)
     .bind(
       name, name_lower, search_terms, package_name,
@@ -4384,6 +4621,16 @@ app.post('/admin/apps/:id/publish', async (c) => {
     VALUES (?, 'published', 0, ?) ON CONFLICT(slug) DO UPDATE SET
       status = 'published', publish_at = 0, updated_at = excluded.updated_at`)
     .bind(row.slug, nowSec()).run();
+  /* Pre-translate the listing into every store language the moment it goes
+   * live, so the first visitor already reads it in their own language instead
+   * of triggering (and waiting on) a provider that may be rate-limited. */
+  try {
+    const warm = () => queueContentTranslations(c.env, [String(row.name || ''), String(row.description || row.short_description || '')])
+      .then(() => drainWarmQueue(c.env, 20));
+    const ctx: any = c.executionCtx;
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(warm());
+    else await warm();
+  } catch { /* the cron sweep will pick it up */ }
   let notified = false;
   let push: any = { skipped: 'already_announced' };
   const prior: any = await c.env.DB.prepare("SELECT id FROM notifications WHERE app_slug = ? AND type = 'new_app' LIMIT 1")
@@ -6327,11 +6574,15 @@ export async function scheduled(_controller: any, env: Env, ctx: any) {
       // Keep topic membership healthy: subscribe one chunk of still-unsubscribed
       // native devices per tick so announcements use the instant topic path.
       ctx.waitUntil(syncTopicSubscriptions(env, { limit: 100, all: false }));
+      // Pre-translate store content so no visitor waits on a provider.
+      ctx.waitUntil(warmStoreContent(env).then(() => drainWarmQueue(env)));
     } else {
       await processScheduledPushes(env);
       await drainDeliveryJobs(env);
       await publishDueApps(env);
       await syncTopicSubscriptions(env, { limit: 100, all: false });
+      await warmStoreContent(env);
+      await drainWarmQueue(env);
     }
   } catch (error: any) {
     console.error('[push] cron failed:', error?.message || error);

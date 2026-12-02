@@ -208,11 +208,21 @@
         var got = 0;
         g.keys.forEach(function (k) {
           var v = t[lang + '::' + k];
-          if (typeof v === 'string' && v && cNorm(v) !== k) { CC[k] = v; got++; }
-          // Nothing translated: stop asking for 10 minutes, then retry.
-          else if (!cAbsent[k]) { cAbsent[k] = Date.now() + 10 * 60 * 1000; setTimeout(function () { delete cAbsent[k]; }, 10 * 60 * 1000); }
+          if (typeof v === 'string' && v && cNorm(v) !== k) { CC[k] = v; got++; delete cAbsent[k]; }
+          /* Nothing translated yet. This used to silence the string for TEN
+           * minutes, so a description whose providers were briefly blocked
+           * stayed in the original language for the whole visit. The server
+           * now pre-translates and retries on a queue, so ask again shortly. */
+          else if (!cAbsent[k]) { cAbsent[k] = Date.now() + 20 * 1000; setTimeout(function () { delete cAbsent[k]; }, 20 * 1000); }
         });
         if (got) { cDirty = true; saveContent(); repaintContent(); }
+        // The server caps live work per request; ask for the rest instead of
+        // leaving those strings untranslated until the next page load.
+        if (Number(data && data.remaining) > 0) {
+          g.keys.forEach(function (k) { if (CC[k] == null) { cWork[k] = true; delete cAbsent[k]; } });
+          if (cTimer) clearTimeout(cTimer);
+          cTimer = setTimeout(function () { cTimer = null; flushContent(); }, 1200);
+        }
       }).catch(function () {});
     });
   }

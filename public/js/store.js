@@ -1137,6 +1137,9 @@ async function startNativeDownload(app, filename, onProgress) {
   if (window.GSAndroid && typeof window.GSAndroid.downloadApkDurable === 'function') {
     try {
       window.GSAndroid.downloadApkDurable(url, name, app.slug, app.package_name || '', app.name || '', app.icon_url || '');
+      // DownloadManager reports progress only when ASKED. Without this pump the
+      // bar had no real value to show and froze at the fallback clock's 95 %.
+      startDurableProgressPump();
       return 'downloadManager';
     } catch (e) {}
   }
@@ -1174,6 +1177,7 @@ async function startNativeDownload(app, filename, onProgress) {
   if (window.GSAndroid && typeof window.GSAndroid.downloadApk === 'function') {
     try {
       window.GSAndroid.downloadApk(url, name, app.slug, app.package_name || '', app.name || '', app.icon_url || '');
+      startDurableProgressPump();
       return 'bridge';
     } catch (e) {}
   }
@@ -1219,6 +1223,7 @@ function startDurableDownload(app, filename) {
       app.name || '',
       app.icon_url || '',
     );
+    startDurableProgressPump();
     return true;
   } catch (e) { return false; }
 }
@@ -2818,6 +2823,140 @@ function syncNativeStates() {
   } catch (e) { console.error('[syncNativeStates]', e); }
 }
 
+/* ------------------- Durable download progress pump ----------------------
+ * «لماذا شريط التنزيل يتوقف عند 95 ولا يكمل».
+ *
+ * The durable route (Android DownloadManager) is a PULL API: the bridge
+ * exposes getDurableProgress(slug) and its own integration notes say the web
+ * must call it every second. Nothing ever did. The bridge notifies the page
+ * once — «downloading, 0» — and then Android owns the transfer silently, so:
+ *   • no advancing value ever reached the page,
+ *   • the fallback clock crept to its honest cap of 95 % and sat there,
+ *   • the terminal «downloaded» status was never learned, so the button never
+ *     became «جاهز للتثبيت» even though the 1 GB file had finished.
+ *
+ * This pump polls the real transfer while anything is in flight and feeds the
+ * exact same pipeline the push events use, so both bridges behave identically.
+ * ------------------------------------------------------------------------- */
+let durablePumpTimer = null;
+let durablePumpBusy = false;
+/* The bridge registers the transfer a moment AFTER downloadApkDurable returns,
+   so the very first tick can legitimately see nothing in flight. Stopping then
+   killed the pump for the whole download — require a real idle stretch. */
+let durablePumpIdle = 0;
+
+function inFlightSlugs() {
+  const out = new Set();
+  try {
+    const dls = getActiveDownloadMap();
+    Object.keys(dls).forEach((slug) => {
+      const d = dls[slug] || {};
+      if (d.status === 'downloading' || d.status === 'installing' || d.status === 'paused' || d.handed_off) out.add(slug);
+    });
+    const apk = getApkStateMap();
+    Object.keys(apk).forEach((slug) => {
+      if (slug === 'app-update') return;
+      const st = apk[slug] || {};
+      if (st.status === 'downloading' || st.status === 'installing') out.add(slug);
+    });
+  } catch (e) {}
+  return Array.from(out);
+}
+
+/* The detail page learns about a transfer through window.__gsApkDownloadUpdate
+ * (it wraps that function). The whole-map snapshot only fires a 'gs-apk-state'
+ * EVENT, which the detail page does not listen to — so on a build that exposes
+ * just getDownloadStates the bar received nothing either. Route the snapshot
+ * through the same single entry point instead of relying on the event. */
+function pumpSnapshot(slugs) {
+  const bridge = window.GSAndroid;
+  if (!bridge || typeof bridge.getDownloadStates !== 'function') return false;
+  let states = null;
+  try { const raw = bridge.getDownloadStates(); states = raw ? JSON.parse(raw) : null; } catch (e) { return false; }
+  if (!states || typeof states !== 'object') return false;
+  let fed = false;
+  slugs.forEach((slug) => {
+    const st = states[slug];
+    if (!st || !st.status) return;
+    const p = normApkProgress(st.progress);
+    window.__gsApkDownloadUpdate(slug, String(st.status), p >= 0 ? p : 0, st.filename || '');
+    fed = true;
+  });
+  // Keep the library's own view in step (it also prunes finished entries).
+  try { window.__gsDownloadStatesSnapshot(states); } catch (e) {}
+  return fed;
+}
+
+function durablePumpTick() {
+  if (durablePumpBusy) return;
+  if (!hasDeviceBridge()) { stopDurableProgressPump(); return; }
+  // A hidden WebView is throttled by Android anyway; the visibility hook below
+  // catches up the moment the user returns.
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const slugs = inFlightSlugs();
+  if (!slugs.length) {
+    durablePumpIdle++;
+    if (durablePumpIdle >= 10) stopDurableProgressPump();
+    return;
+  }
+  durablePumpIdle = 0;
+  const bridge = window.GSAndroid;
+  const pullOne = bridge && typeof bridge.getDurableProgress === 'function';
+  if (!pullOne) {
+    // Older build: only the whole-map snapshot exists.
+    durablePumpBusy = true;
+    try { pumpSnapshot(slugs); } finally { durablePumpBusy = false; }
+    return;
+  }
+  durablePumpBusy = true;
+  try {
+    let anyAnswer = false;
+    slugs.forEach((slug) => {
+      let raw = '';
+      try { raw = bridge.getDurableProgress(slug); } catch (e) { return; }
+      if (!raw) return;
+      let st = null;
+      try { st = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return; }
+      if (!st || !st.status) return;
+      anyAnswer = true;
+      const status = String(st.status);
+      const p = normApkProgress(st.progress);
+      // «paused» is DownloadManager waiting for network/user: keep the entry
+      // alive and let the page show it, instead of inventing progress.
+      if (status === 'paused') {
+        const dls = getActiveDownloadMap();
+        if (dls[slug]) setActiveDownload({ slug, status: 'paused', progress: p >= 0 ? p : (dls[slug].progress || 0) });
+        return;
+      }
+      window.__gsApkDownloadUpdate(slug, status, p >= 0 ? p : 0, st.filename || '');
+    });
+    // The bridge knows nothing about these slugs (process restarted, or the
+    // transfer belongs to the other route): fall back to the map snapshot.
+    if (!anyAnswer) pumpSnapshot(slugs);
+  } catch (e) {
+    console.error('[durablePump]', e);
+  } finally {
+    durablePumpBusy = false;
+  }
+}
+
+function startDurableProgressPump() {
+  if (!hasDeviceBridge()) return;
+  durablePumpIdle = 0;
+  if (durablePumpTimer) return;
+  durablePumpTimer = setInterval(durablePumpTick, 1000);
+  durablePumpTick();
+  const onVisible = () => { if (!document.hidden) durablePumpTick(); };
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('focus', onVisible);
+  window.addEventListener('pageshow', onVisible);
+}
+
+function stopDurableProgressPump() {
+  if (durablePumpTimer) { clearInterval(durablePumpTimer); durablePumpTimer = null; }
+}
+
+
 /* ------------------- Device truth resolver + heartbeat (v1.9) ------------------- */
 function isNativeBridge() {
   return !!(window.GSAndroid && typeof window.GSAndroid.checkAppStatus === 'function');
@@ -3072,6 +3211,9 @@ function boot() {
   pruneStaleApkStates();
   syncNativeStates();
   startHeartbeat();
+  // A transfer started before this page loaded (or while it was away) must be
+  // followed too, otherwise it stalls at the fallback cap on every revisit.
+  if (inFlightSlugs().length) startDurableProgressPump();
   if (hasDeviceBridge()) setTimeout(checkAppUpdate, 2000);
 }
 
@@ -3336,7 +3478,7 @@ window.Store = {
   getActiveDownloads, setActiveDownload, updateActiveDownloadProgress, removeActiveDownload, onActiveDownloadsChange,
   downloadConcurrencyLimit, canStartConcurrentDownload, registerWebDownload, abortWebDownload, unregisterWebDownload,
   hasDeviceBridge, durableRoutes, startNativeDownload, hasCapacitorFilesystem, hasCapacitorBrowser, hasDurableDownloader, startDurableDownload, downloadableUrl, pauseDownload, getPausedDownload, clearPausedDownload, pausedDownloadOffset, resolveApkUrl,
-  markDownloadHandedOff,
+  markDownloadHandedOff, startDurableProgressPump, stopDurableProgressPump,
   getApkState, getApkStateMap, setApkState, removeApkState, onApkState, syncNativeStates,
   isDeletedApk, markDeletedApk, clearDeletedApk,
   isDeadApkFile, markDeadApkFile, clearDeadApkFile,

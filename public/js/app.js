@@ -1262,6 +1262,16 @@
         const cap = Math.min(0.97, lastRealValue + headroom);
         const step = lastRealValue > 0 ? creepValue + 0.012 : Math.max(creepValue + 0.012, clock);
         const nextVal = Math.min(cap, step);
+        /* No real number has EVER arrived and the clock has run out of honest
+           room. Parking on a fabricated «95%» is what made a finished transfer
+           look stuck. Say what is actually true — the transfer continues in the
+           background — and keep the bar moving as an activity indicator. The
+           first real value from the progress pump restores the percentage. */
+        if (lastRealValue <= 0 && nextVal >= 0.94 && silentSec > 25) {
+          if (!btn.classList.contains('indeterminate')) setIndeterminate();
+          label.textContent = t('جارٍ التنزيل في الخلفية…');
+          return;
+        }
         if (nextVal <= creepValue + 0.0005) return;
         creepValue = nextVal;
         setProgress(creepValue);
@@ -2272,6 +2282,11 @@
           if (!route && window.GSAndroid && typeof window.GSAndroid.downloadApk === 'function') {
             window.GSAndroid.downloadApk(startUrl, dlFilename, app.slug || '', app.package_name || '', app.name || '', app.icon_url || '');
           }
+          /* The native transfer reports progress only when polled. Arm the pump
+             for every native route, including a build that exposes neither
+             getDurableProgress nor push events, so the bar keeps moving to the
+             real 100 % instead of parking at the fallback clock's 95 %. */
+          if (S.startDurableProgressPump) S.startDurableProgressPump();
           if (!route && !(window.GSAndroid && typeof window.GSAndroid.downloadApk === 'function')) {
             // Nothing native at all: let the system handle it.
             fallbackDirect(appForDownload);

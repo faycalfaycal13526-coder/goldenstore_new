@@ -3025,8 +3025,13 @@
             el('strong', null, v.title || v.video_id)),
           el('div', { class: 'gs-admin-video-actions' },
             fileInput,
-            el('button', { class: 'btn btn-secondary btn-sm', type: 'button',
-              onclick: () => fileInput.click() }, ico('image'), t('صورة مصغّرة')),
+            el('button', {
+              class: 'btn btn-primary btn-sm gs-admin-video-poster-btn', type: 'button',
+              title: t('إضافة صورة مصغّرة للفيديو'),
+              'aria-label': t('إضافة صورة مصغّرة للفيديو'),
+              onclick: () => fileInput.click(),
+            }, ico('image'),
+              v.thumb_key ? t('تغيير الصورة المصغّرة') : t('إضافة صورة مصغّرة')),
             v.thumb_key ? el('button', { class: 'btn btn-secondary btn-sm', type: 'button',
               onclick: async () => {
                 v.thumb_key = null; v.thumb_url = null; renderShot();

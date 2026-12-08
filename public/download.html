@@ -65,6 +65,18 @@ a { color: inherit; text-decoration: none; }
 }
 .dl-home:hover { color: var(--gold); border-color: var(--gold); }
 .dl-home .icon { width: 18px; height: 18px; }
+/* light / dark switch — the same two icons the store's theme-toggle uses */
+.dl-theme {
+  flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); background: var(--surface); color: var(--gold);
+  cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent;
+}
+.dl-theme:hover { border-color: var(--gold); }
+.dl-theme .icon { width: 20px; height: 20px; }
+.dl-theme .dl-icon-moon { display: none; }
+:root[data-theme="light"] .dl-theme .dl-icon-sun { display: none; }
+:root[data-theme="light"] .dl-theme .dl-icon-moon { display: inline-block; }
 
 /* ---- language switcher ---- */
 .lang-switch { position: relative; display: inline-flex; z-index: 12; }
@@ -166,7 +178,7 @@ a { color: inherit; text-decoration: none; }
 .dl-visual { display: grid; place-items: center; }
 /* The uploaded store logo fills its frame edge to edge (no inner padding). */
 .dl-visual-inner {
-  position: relative; width: min(292px, 100%); aspect-ratio: 1; border-radius: 40px;
+  position: relative; width: min(258px, 100%); aspect-ratio: 1; border-radius: 36px;
   display: grid; place-items: center;
   background: radial-gradient(circle at 30% 25%, rgba(244,192,31,.24), rgba(244,192,31,.03) 60%, transparent 75%);
   border: 1px solid rgba(244,192,31,.3);
@@ -228,7 +240,7 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   .dl-hero { padding: 38px 0 32px; }
   .dl-hero-grid { grid-template-columns: 1fr; gap: 26px; }
   .dl-visual { order: -1; }
-  .dl-visual-inner { width: 232px; border-radius: 30px; }
+  .dl-visual-inner { width: 212px; border-radius: 28px; }
   .dl-visual-ring { inset: -10px; border-radius: 40px; }
   .dl-features { grid-template-columns: repeat(2, 1fr); }
   .dl-footer-copy { text-align: center; width: 100%; }
@@ -263,7 +275,10 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   position: relative; flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center;
   width: var(--shot-w); height: var(--shot-h);
-  padding: 0; border: 0; border-radius: 8px; margin: 0;
+  padding: 0; margin: 0; border-radius: 10px;
+  /* the frame the owner asked for: a visible 2px edge around every picture */
+  border: 2px solid rgba(244,192,31,.55);
+  box-shadow: 0 6px 18px rgba(0,0,0,.45);
   background: #08080a; overflow: hidden; cursor: zoom-in;
   scroll-snap-align: start; scroll-snap-stop: always;
   -webkit-appearance: none; appearance: none;
@@ -281,6 +296,8 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
 }
 .dl-shot.is-landscape img { width: 100%; height: 100%; object-fit: cover; }
 .dl-shot.is-square { width: var(--shot-h); }
+:root[data-theme="light"] .dl-shot { border-color: rgba(199,154,6,.5); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+:root[data-theme="light"] .dl-shot img { background: #fff; }
 
 /* videos: centered, one size bigger than before, same frames as a screenshot */
 .dl-videos {
@@ -299,7 +316,8 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   display: flex; align-items: center; justify-content: center;
   width: var(--shot-w); height: var(--shot-h);
   padding: 0; margin: 0; cursor: pointer; scroll-snap-align: center;
-  border: 0; border-radius: 8px; overflow: hidden; background: #08080a;
+  border: 2px solid rgba(244,192,31,.55); border-radius: 10px; overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0,0,0,.45); background: #08080a;
   color: inherit; font-family: inherit; text-align: start;
   -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent;
 }
@@ -315,6 +333,7 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   align-self: center; margin-inline: auto;
 }
 .dl-video.is-wide img { object-fit: cover; }
+:root[data-theme="light"] .dl-video { border-color: rgba(199,154,6,.5); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
 .dl-video-play {
   position: absolute; inset: 0; margin: auto;
   width: 56px; height: 56px; border-radius: 50%;
@@ -413,6 +432,10 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
     </a>
     <span class="dl-spacer"></span>
     <a class="dl-home" href="/"><img class="icon dl-img-icon" src="/images/home.svg" alt="" width="18" height="18"><span data-i18n="الصفحة الرئيسية">الصفحة الرئيسية</span></a>
+    <button id="themeToggle" class="dl-theme" type="button" data-i18n-aria="تبديل الوضع الفاتح والداكن" aria-label="تبديل الوضع الفاتح والداكن">
+      <svg class="icon dl-icon-sun" viewBox="0 0 24 24" data-icon="sun" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="icon dl-icon-moon" viewBox="0 0 24 24" data-icon="moon" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+    </button>
     <span id="languageSwitcher"></span>
   </div>
 </header>
@@ -457,6 +480,11 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
             <div class="dl-section-head">
               <h2 data-i18n="فيديوهات التطبيق">فيديوهات التطبيق</h2>
               <p data-i18n="مقاطع يوتيوب وشورتات من المتجر.">مقاطع يوتيوب وشورتات من المتجر.</p>
+              <!-- owner-only: shown only when the admin session check passes -->
+              <a class="dl-poster-btn" id="dlAddPoster" href="/gs-admin-c0d982f8.html#update-media" hidden>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M4 17l5-4 4 3 3-2 4 3"/></svg>
+                <span data-i18n="إضافة صورة مصغّرة للفيديو">إضافة صورة مصغّرة للفيديو</span>
+              </a>
             </div>
             <div class="dl-videos" id="dlVideos" role="list"></div>
           </section>
@@ -519,11 +547,11 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   </div>
 </footer>
 
-<script defer src="/js/icons.js?v=20261127s"></script>
-<script defer src="/js/store-settings.js?v=20261127s"></script>
-  <script defer src="/js/content-i18n.js?v=20261127s"></script>
-  <script defer src="/js/lang.js?v=20261127s"></script>
-<script defer src="/js/download.js?v=20261127s"></script>
-  <script defer src="/js/notification-hub.js?v=20261127s"></script>
+<script defer src="/js/icons.js?v=20261127t"></script>
+<script defer src="/js/store-settings.js?v=20261127t"></script>
+  <script defer src="/js/content-i18n.js?v=20261127t"></script>
+  <script defer src="/js/lang.js?v=20261127t"></script>
+<script defer src="/js/download.js?v=20261127t"></script>
+  <script defer src="/js/notification-hub.js?v=20261127t"></script>
 </body>
 </html>

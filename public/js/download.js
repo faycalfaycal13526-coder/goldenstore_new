@@ -68,6 +68,32 @@
     }
   } catch (e) {}
 
+  /* ---- light / dark switch ------------------------------------------
+     Shares the store's storage key («gs_theme»), so the choice made here is
+     the same choice the store pages use, and vice versa.
+     ------------------------------------------------------------------ */
+  var THEME_KEY = 'gs_theme';
+  function currentTheme() {
+    try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; }
+    catch (e) { return 'dark'; }
+  }
+  function applyTheme(next) {
+    var th = next === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', th);
+    try { localStorage.setItem(THEME_KEY, th); } catch (e) {}
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', th === 'light' ? '#ffffff' : '#000000');
+    var btn = document.getElementById('themeToggle');
+    if (btn) {
+      var label = th === 'light' ? t('الوضع الغامق') : t('الوضع الفاتح');
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+      btn.setAttribute('aria-pressed', th === 'light' ? 'true' : 'false');
+    }
+  }
+  // Paint the stored theme before anything else so there is no flash.
+  document.documentElement.setAttribute('data-theme', currentTheme());
+
   applyI18n();
 
   var switcherHost = document.getElementById('languageSwitcher');
@@ -86,6 +112,29 @@
         globeSvg.parentNode.replaceChild(globeImg, globeSvg);
       }
     } catch (e) {}
+  }
+
+  var themeBtn = document.getElementById('themeToggle');
+  if (themeBtn) {
+    themeBtn.addEventListener('click', function () {
+      applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
+    });
+    applyTheme(currentTheme());
+  }
+
+  /* ---- the console's media panel, opened from the download page ------
+     Owner: «اضف زر لإضافة صورة مصغرة لفيديو اليوتيوب». The button is only
+     useful to the store owner — it opens the admin console's media panel,
+     where each video has its own «صورة مصغّرة» upload. Visitors never see
+     a dead control: the button only appears after the admin session check
+     succeeds.
+     ------------------------------------------------------------------ */
+  var thumbBtn = document.getElementById('dlAddPoster');
+  if (thumbBtn) {
+    fetch('/api/admin/app-update/media', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && (d.videos !== undefined || d.logo_url !== undefined)) thumbBtn.hidden = false; })
+      .catch(function () {});
   }
 
   if (btnLabel) btnLabel.textContent = t('تحميل الآن');

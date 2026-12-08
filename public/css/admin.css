@@ -622,6 +622,10 @@
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   flex: 0 0 auto; justify-content: flex-end;
 }
+/* The poster upload is the primary action of a download-page video row —
+   it must read as a button, not as a tiny icon. */
+.gs-admin-video-poster-btn { min-height: 38px; font-weight: 800; }
+.gs-admin-video-poster-btn .icon { width: 18px; height: 18px; }
 @media (max-width: 900px) {
   .gs-admin-video-row { flex-wrap: wrap; }
   .gs-admin-video-actions { width: 100%; justify-content: flex-start; }

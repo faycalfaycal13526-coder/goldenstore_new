@@ -211,19 +211,22 @@
     var vids = document.getElementById('dlVideos');
     if (!host) return;
 
-    // 2) screenshots — same card geometry as the store details page:
-    //    portrait 132×234, landscape full-width 16:9, square 234×234.
-    var shots = Array.isArray(data.screenshots) ? data.screenshots.filter(function (x) { return x && x.url; }) : [];
+    // 2) screenshots — identical cards to the store details page
+    var urls = (Array.isArray(data.screenshots) ? data.screenshots : [])
+      .filter(function (x) { return x && x.url; }).map(function (x) { return x.url; });
+    var cards = [];
     if (strip) {
       strip.innerHTML = '';
-      shots.forEach(function (sh, i) {
+      urls.forEach(function (url, i) {
         var img = elx('img');
-        img.src = sh.url; img.alt = ''; img.loading = i < 2 ? 'eager' : 'lazy'; img.decoding = 'async';
+        img.src = url; img.alt = ''; img.draggable = 'false';
+        img.loading = i < 2 ? 'eager' : 'lazy'; img.decoding = 'async';
         var card = elx('button', 'dl-shot');
         card.type = 'button';
         card.setAttribute('role', 'listitem');
-        card.setAttribute('aria-label', t('لقطات الشاشة') + ' ' + (i + 1) + ' / ' + shots.length);
+        card.setAttribute('aria-label', t('لقطات الشاشة') + ' ' + (i + 1) + ' / ' + urls.length);
         card.appendChild(img);
+        // same orientation classes the store assigns on image load
         function orient() {
           var w = img.naturalWidth, h = img.naturalHeight;
           if (!w || !h) return;
@@ -233,16 +236,16 @@
         }
         img.addEventListener('load', orient);
         if (img.complete && img.naturalWidth) orient();
-        card.addEventListener('click', function () { openShot(sh.url, card.classList.contains('is-landscape')); });
+        card.addEventListener('click', function () { openGallery(urls, i, card); });
         strip.appendChild(card);
+        cards.push(card);
       });
       var shotsSection = document.getElementById('dlShotsSection');
-      if (shotsSection) shotsSection.hidden = !shots.length;
+      if (shotsSection) shotsSection.hidden = !urls.length;
     }
 
-    // 3) YouTube videos + Shorts. A video is a card of the SAME size as a
-    //    screenshot — never a bigger, separate element. A custom poster
-    //    uploaded from the console replaces i.ytimg.com when present.
+    // 3) YouTube videos + Shorts — same card frames as a screenshot, with the
+    //    optional custom poster uploaded from «مركز التحديث».
     var list = Array.isArray(data.videos) ? data.videos.filter(function (v) { return v && v.video_id; }) : [];
     if (vids) {
       vids.innerHTML = '';
@@ -258,8 +261,6 @@
         thumb.src = custom || ('https://i.ytimg.com/vi/' + v.video_id + '/hqdefault.jpg');
         thumb.alt = ''; thumb.loading = i < 2 ? 'eager' : 'lazy'; thumb.decoding = 'async';
         thumb.setAttribute('data-thumb', custom ? 'custom' : 'youtube');
-        // YouTube's poster can 404 on a removed/private video — hide the broken
-        // image so the card stays a clean dark frame with the play badge.
         thumb.addEventListener('error', function () { thumb.style.visibility = 'hidden'; });
         card.appendChild(thumb);
         card.appendChild(elx('span', 'dl-video-play', '▶'));
@@ -268,48 +269,160 @@
       });
       var vSection = document.getElementById('dlVideosSection');
       if (vSection) vSection.hidden = !list.length;
+      // One video? centre it — no half-empty swipe strip.
+      vids.classList.toggle('is-single', list.length === 1);
     }
-    host.hidden = !(shots.length || list.length);
+    host.hidden = !(urls.length || list.length);
   }
 
-  /* ---- one lightbox for screenshots and videos ----------------------- */
-  function mountLightbox(boxClass, content) {
+  /* -------------------------------------------------------------------
+     The store's own lightbox behaviour, reproduced 1:1:
+       · hand swipe (touch) and press-drag (mouse) move between screenshots
+       · ArrowLeft / ArrowRight, Escape closes
+       · the image is contained (never cropped), no counter, no thumbnails
+     ------------------------------------------------------------------- */
+  function openGallery(urls, startIndex, trigger) {
+    var list = (Array.isArray(urls) ? urls : []).filter(function (u) { return typeof u === 'string' && u.trim(); });
+    if (!list.length) return;
+    var index = Math.max(0, Math.min(Number(startIndex) || 0, list.length - 1));
+    var prevOverflow = document.body.style.overflow;
+    var prevFocus = document.activeElement;
+    var dragStartX = null, dragStartY = null, dragged = false, lastDragAt = 0, sx = null, sy = null;
+
+    var img = elx('img', 'dl-lb-image');
+    img.alt = ''; img.draggable = 'false';
+    var err = elx('div', 'dl-lb-error');
+    var stage = elx('div', 'dl-lb-stage');
+    stage.appendChild(img); stage.appendChild(err);
+    var closeBtn = elx('button', 'dl-lb-close', '✕');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', t('إغلاق'));
     var overlay = elx('div', 'dl-lb');
-    var box = elx('div', 'dl-lb-box' + (boxClass ? ' ' + boxClass : ''));
-    var close = elx('button', 'dl-lb-close', '✕');
-    close.type = 'button';
-    close.setAttribute('aria-label', t('إغلاق'));
-    function shut() {
-      overlay.remove();
-      document.body.style.overflow = '';
-      document.removeEventListener('keydown', esc);
+    overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', t('معرض لقطات الشاشة')); overlay.tabIndex = -1;
+    overlay.appendChild(closeBtn); overlay.appendChild(stage);
+
+    function preload(i) {
+      [i - 1, i + 1].forEach(function (j) {
+        var u = list[(j + list.length) % list.length];
+        if (!u) return;
+        try { var pre = new Image(); pre.src = u; } catch (e) {}
+      });
     }
-    function esc(e) { if (e.key === 'Escape') shut(); }
-    close.addEventListener('click', shut);
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) shut(); });
-    document.addEventListener('keydown', esc);
-    box.appendChild(close);
-    box.appendChild(content);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
+    function show(i) {
+      index = (i + list.length) % list.length;
+      img.classList.remove('is-ready');
+      err.textContent = '';
+      img.alt = t('لقطات الشاشة') + ' — ' + (index + 1) + ' / ' + list.length;
+      img.onload = function () { img.classList.add('is-ready'); };
+      img.onerror = function () {
+        img.classList.remove('is-ready');
+        img.removeAttribute('src');
+        err.textContent = t('تعذّر تحميل الصورة');
+      };
+      img.src = list[index];
+      if (img.complete && img.naturalWidth) img.classList.add('is-ready');
+      overlay.dataset.index = String(index + 1);
+      overlay.dataset.total = String(list.length);
+      preload(index);
+    }
+    function go(step) { if (list.length > 1) show(index + step); }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+    }
+    stage.addEventListener('touchstart', function (e) {
+      if (!e.touches || e.touches.length !== 1) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    }, { passive: true });
+    stage.addEventListener('touchend', function (e) {
+      if (sx == null || !e.changedTouches || !e.changedTouches.length) return;
+      var dx = e.changedTouches[0].clientX - sx;
+      var dy = e.changedTouches[0].clientY - sy;
+      sx = null; sy = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1);
+    }, { passive: true });
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch' || (e.button != null && e.button !== 0)) return;
+      dragStartX = e.clientX; dragStartY = e.clientY; dragged = false;
+      stage.classList.add('is-dragging');
+      if (e.pointerId != null && stage.setPointerCapture) { try { stage.setPointerCapture(e.pointerId); } catch (x) {} }
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (dragStartX == null) return;
+      if (Math.abs(e.clientX - dragStartX) > 8) dragged = true;
+    });
+    stage.addEventListener('pointerup', function (e) {
+      if (dragStartX == null) return;
+      var dx = e.clientX - dragStartX;
+      var dy = e.clientY - dragStartY;
+      dragStartX = null; dragStartY = null;
+      stage.classList.remove('is-dragging');
+      if (dragged) lastDragAt = Date.now();
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) go(dx < 0 ? 1 : -1);
+    });
+    stage.addEventListener('pointercancel', function () {
+      dragStartX = null; dragStartY = null; stage.classList.remove('is-dragging');
+    });
+    overlay.addEventListener('click', function (e) {
+      if (Date.now() - lastDragAt < 300) return;
+      if (e.target === overlay || e.target === stage) close();
+    });
+    closeBtn.addEventListener('click', close);
+
+    function close() {
+      document.removeEventListener('keydown', onKey, true);
+      overlay.remove();
+      document.body.style.overflow = prevOverflow;
+      var target = (trigger && trigger.focus) ? trigger : prevFocus;
+      if (target && target.focus) { try { target.focus(); } catch (e) {} }
+    }
+    document.addEventListener('keydown', onKey, true);
     document.body.style.overflow = 'hidden';
-    close.focus();
+    document.body.appendChild(overlay);
+    show(index);
+    try { overlay.focus(); } catch (e) {}
   }
 
-  function openShot(url, landscape) {
-    var img = elx('img');
-    img.src = url; img.alt = '';
-    mountLightbox(landscape ? '' : 'is-portrait', img);
-  }
-
+  /* A video opens in the same full-screen shell as the store, with an
+     explicit «فتح في يوتيوب» action underneath the player. */
   function openVideo(v, isShort) {
+    var prevOverflow = document.body.style.overflow;
     var frame = document.createElement('iframe');
-    frame.src = 'https://www.youtube.com/embed/' + v.video_id + '?autoplay=1&rel=0&playsinline=1';
+    frame.src = 'https://www.youtube-nocookie.com/embed/' + v.video_id + '?autoplay=1&rel=0&playsinline=1';
     frame.title = v.title || 'YouTube';
-    frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture');
+    frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
     frame.setAttribute('allowfullscreen', 'allowfullscreen');
-    frame.setAttribute('loading', 'lazy');
-    mountLightbox(isShort ? 'is-portrait' : '', frame);
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    frame.setAttribute('loading', 'eager');
+    var stage = elx('div', 'dl-lb-video' + (isShort ? ' is-short' : ''));
+    stage.appendChild(frame);
+    var closeBtn = elx('button', 'dl-lb-close', '✕');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', t('إغلاق'));
+    var open = elx('a', 'dl-lb-open', '↗ ' + t('فتح في يوتيوب'));
+    open.href = isShort ? 'https://www.youtube.com/shorts/' + v.video_id
+      : 'https://www.youtube.com/watch?v=' + v.video_id;
+    open.target = '_blank'; open.rel = 'noopener noreferrer nofollow';
+    var overlay = elx('div', 'dl-lb');
+    overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', isShort ? t('شورت يوتيوب') : t('فيديو يوتيوب'));
+    overlay.appendChild(closeBtn); overlay.appendChild(stage); overlay.appendChild(open);
+    function close() {
+      document.removeEventListener('keydown', esc, true);
+      overlay.remove();
+      document.body.style.overflow = prevOverflow;
+    }
+    function esc(e) { if (e.key === 'Escape') close(); }
+    closeBtn.addEventListener('click', close);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay || e.target === stage) close();
+    });
+    document.addEventListener('keydown', esc, true);
+    document.body.style.overflow = 'hidden';
+    document.body.appendChild(overlay);
+    try { closeBtn.focus(); } catch (e) {}
   }
 
   refresh();

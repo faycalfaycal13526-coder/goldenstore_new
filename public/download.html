@@ -166,7 +166,7 @@ a { color: inherit; text-decoration: none; }
 .dl-visual { display: grid; place-items: center; }
 /* The uploaded store logo fills its frame edge to edge (no inner padding). */
 .dl-visual-inner {
-  position: relative; width: min(340px, 100%); aspect-ratio: 1; border-radius: 42px;
+  position: relative; width: min(292px, 100%); aspect-ratio: 1; border-radius: 40px;
   display: grid; place-items: center;
   background: radial-gradient(circle at 30% 25%, rgba(244,192,31,.24), rgba(244,192,31,.03) 60%, transparent 75%);
   border: 1px solid rgba(244,192,31,.3);
@@ -228,7 +228,7 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   .dl-hero { padding: 38px 0 32px; }
   .dl-hero-grid { grid-template-columns: 1fr; gap: 26px; }
   .dl-visual { order: -1; }
-  .dl-visual-inner { width: 260px; border-radius: 30px; }
+  .dl-visual-inner { width: 232px; border-radius: 30px; }
   .dl-visual-ring { inset: -10px; border-radius: 40px; }
   .dl-features { grid-template-columns: repeat(2, 1fr); }
   .dl-footer-copy { text-align: center; width: 100%; }
@@ -241,53 +241,64 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 
-/* ---- Round 41: download-page media — Play-Store geometry --------------
-   The owner's report: the screenshots were huge and the video card did not
-   look like anything in the store. Every card here now uses the EXACT phone
-   geometry of the app/games details page (.shot-card in play.css):
-     portrait 9:16 = 132 × 234, landscape 16:9 = full width, 8px corners,
-     object-fit cover inside the card and contain inside the lightbox.
-   A video is a card of the same size — never a separate, larger element — and
-   it accepts a CUSTOM thumbnail uploaded from the console.
+/* ---- Round 42: download-page media = the STORE's own geometry ----------
+   Owner: «اجعل صور شاشة المتجر بنفس شاشة الالعاب والتطبيقات ... خصوصا التقلب
+   بين الصور وايضا الحجم وحجم الصور داخل عند العرض».
+   These values are copied from .shots / .shot-card / .gs-lightbox in play.css
+   (the phones branch), so a screenshot on this page is pixel-for-pixel the
+   same card as on an app/games details page, and it opens the same way:
+   hand-swipe / drag / arrow keys, contain inside the viewer, no chrome.
    ----------------------------------------------------------------------- */
-.dl-media-block { margin-top: 26px; }
-.dl-media-block .dl-section-head { text-align: start; margin-bottom: 12px; }
-.dl-media-block .dl-section-head h2 { font-size: 18px; }
-.dl-media-block .dl-section-head p { font-size: 12.5px; }
 .dl-shots {
-  display: flex; gap: 10px; overflow-x: auto; padding: 4px 0 14px;
-  box-sizing: border-box; max-width: 100%;
-  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
+  display: flex; align-items: stretch; gap: 16px;
+  overflow-x: auto; overflow-y: hidden; box-sizing: border-box; max-width: 100%;
+  overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+  padding: 6px 16px 16px;
 }
+.dl-shots::-webkit-scrollbar { display: none; }
 .dl-shot {
   --shot-h: 234px;
   --shot-w: 132px;
-  flex: 0 0 auto; width: var(--shot-w); height: var(--shot-h); margin: 0;
+  position: relative; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  width: var(--shot-w); height: var(--shot-h);
+  padding: 0; border: 0; border-radius: 8px; margin: 0;
+  background: #08080a; overflow: hidden; cursor: zoom-in;
   scroll-snap-align: start; scroll-snap-stop: always;
-  border: 0; border-radius: 8px; overflow: hidden; background: #08080a;
-  padding: 0; cursor: zoom-in; -webkit-appearance: none; appearance: none;
+  -webkit-appearance: none; appearance: none;
   -webkit-tap-highlight-color: transparent;
 }
 .dl-shot img {
   display: block; width: 100%; height: 100%;
-  object-fit: cover; background: #08080a; user-select: none; -webkit-user-drag: none;
+  object-fit: contain;              /* never crop or stretch, exactly like the store */
+  background: #08080a; user-select: none; -webkit-user-drag: none;
 }
-/* landscape: as wide as the strip, exact 16:9, centred */
+/* landscape: as wide as the strip, exact 16:9, centred (the store's phone rule) */
 .dl-shot.is-landscape {
-  width: 100%; max-width: 100%; height: auto; aspect-ratio: 16 / 9; align-self: center;
+  width: calc(100% - 24px); height: auto; aspect-ratio: 16 / 9;
+  align-self: center;
 }
 .dl-shot.is-landscape img { width: 100%; height: 100%; object-fit: cover; }
 .dl-shot.is-square { width: var(--shot-h); }
 
-.dl-videos { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0 14px;
-  box-sizing: border-box; max-width: 100%;
-  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+/* videos: centered, one size bigger than before, same frames as a screenshot */
+.dl-videos {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  overflow-x: auto; box-sizing: border-box; max-width: 100%;
+  padding: 6px 16px 16px; scrollbar-width: none;
+  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+}
+.dl-videos::-webkit-scrollbar { display: none; }
+/* one video only: no half-empty swipe strip, it simply sits centred */
+.dl-videos.is-single { justify-content: center; }
 .dl-video {
   --shot-h: 234px;
   --shot-w: 132px;
-  position: relative; flex: 0 0 auto; width: var(--shot-w); height: var(--shot-h);
-  padding: 0; margin: 0; cursor: pointer; scroll-snap-align: start;
+  position: relative; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  width: var(--shot-w); height: var(--shot-h);
+  padding: 0; margin: 0; cursor: pointer; scroll-snap-align: center;
   border: 0; border-radius: 8px; overflow: hidden; background: #08080a;
   color: inherit; font-family: inherit; text-align: start;
   -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent;
@@ -296,32 +307,75 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   display: block; width: 100%; height: 100%; object-fit: cover;
   user-select: none; -webkit-user-drag: none;
 }
-/* A normal video is a SMALL 16:9 tile — deliberately smaller than a
-   screenshot, because the owner asked for it («اجعله صغير»). A Short keeps
-   the portrait screenshot frame. */
-.dl-video.is-wide { width: 168px; height: 94px; }
-.dl-video.is-tall { width: var(--shot-w); height: var(--shot-h); }
+/* a normal video takes the landscape 16:9 frame (centred, full width of the
+   strip) — bigger than the 168x94 tile and in the middle of the section;
+   a Short keeps the portrait screenshot frame. */
+.dl-video.is-wide {
+  width: calc(100% - 24px); height: auto; aspect-ratio: 16 / 9;
+  align-self: center; margin-inline: auto;
+}
+.dl-video.is-wide img { object-fit: cover; }
 .dl-video-play {
   position: absolute; inset: 0; margin: auto;
-  width: 46px; height: 46px; border-radius: 50%;
-  display: grid; place-items: center; background: rgba(255,255,255,.94);
-  color: #1a1400; font-size: 15px; box-shadow: 0 8px 22px rgba(0,0,0,.45);
+  width: 56px; height: 56px; border-radius: 50%;
+  display: grid; place-items: center; background: #fff;
+  color: #1a1400; font-size: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
 }
-/* lightbox (screenshots + video player) */
+
+/* ---- the store's viewer: hand-swipe / drag / arrows, nothing else ----- */
 .dl-lb {
-  position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
-  background: rgba(4,4,6,.97); padding: 16px;
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; flex-direction: column;
+  background: rgba(4,4,6,.97); color: #fff;
+  -webkit-tap-highlight-color: transparent;
+  animation: dl-lb-fade .2s ease both;
 }
-.dl-lb-box { position: relative; width: 100%; max-width: 960px; }
-.dl-lb-box.is-portrait { max-width: 420px; }
-.dl-lb img { display: block; width: 100%; max-height: 86vh; object-fit: contain; border-radius: 12px; }
-.dl-lb iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; }
-.dl-lb-box.is-portrait iframe { aspect-ratio: 9 / 16; }
+@keyframes dl-lb-fade { from { opacity: 0; } to { opacity: 1; } }
 .dl-lb-close {
-  position: absolute; top: -46px; inset-inline-end: 0;
-  width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3);
-  background: rgba(255,255,255,.12); color: #fff; font-size: 16px; cursor: pointer;
+  position: absolute; top: 12px; inset-inline-end: 12px; z-index: 3;
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.18);
+  background: rgba(255,255,255,.1); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px; cursor: pointer;
 }
+.dl-lb-stage {
+  position: relative; flex: 1 1 auto; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 64px 16px 24px; overflow: hidden;
+  touch-action: pan-y; cursor: grab; user-select: none;
+}
+.dl-lb-stage.is-dragging { cursor: grabbing; }
+.dl-lb img.dl-lb-image {
+  max-width: 100%; max-height: 100%; width: auto; height: auto;
+  object-fit: contain; border-radius: 10px;
+  box-shadow: 0 20px 70px rgba(0,0,0,.6);
+  opacity: 0; transition: opacity .18s ease;
+  user-select: none; -webkit-user-drag: none;
+}
+.dl-lb img.dl-lb-image.is-ready { opacity: 1; }
+.dl-lb-error {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  font-size: 14px; color: rgba(255,255,255,.8); text-align: center;
+}
+/* inline video player, same shell as the store's */
+.dl-lb-video {
+  flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center;
+  padding: 64px 16px 24px;
+}
+.dl-lb-video iframe {
+  width: 100%; max-width: 960px; aspect-ratio: 16 / 9;
+  border: 0; border-radius: 10px; background: #000;
+}
+.dl-lb-video.is-short iframe { width: auto; max-width: 420px; height: min(78vh, 720px); aspect-ratio: 9 / 16; }
+.dl-lb-open {
+  position: absolute; bottom: 14px; inset-inline-start: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  color: #fff; text-decoration: none;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
+}
+@media (prefers-reduced-motion: reduce) { .dl-lb, .dl-lb-image { animation: none; transition: none; } }
 </style>
 <script id="gs-apk-self-heal">
 (function(){
@@ -465,11 +519,11 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   </div>
 </footer>
 
-<script defer src="/js/icons.js?v=20261127r"></script>
-<script defer src="/js/store-settings.js?v=20261127r"></script>
-  <script defer src="/js/content-i18n.js?v=20261127r"></script>
-  <script defer src="/js/lang.js?v=20261127r"></script>
-<script defer src="/js/download.js?v=20261127r"></script>
-  <script defer src="/js/notification-hub.js?v=20261127r"></script>
+<script defer src="/js/icons.js?v=20261127s"></script>
+<script defer src="/js/store-settings.js?v=20261127s"></script>
+  <script defer src="/js/content-i18n.js?v=20261127s"></script>
+  <script defer src="/js/lang.js?v=20261127s"></script>
+<script defer src="/js/download.js?v=20261127s"></script>
+  <script defer src="/js/notification-hub.js?v=20261127s"></script>
 </body>
 </html>

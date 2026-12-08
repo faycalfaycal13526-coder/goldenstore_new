@@ -130,6 +130,19 @@ body[data-page="account"] .sk-topbar { display: none !important; }
   background: #e53935; border: 2px solid var(--bg);
 }
 .topbar-home .avatar { width: 32px; height: 32px; margin-inline-start: 4px; }
+/* Play Store's top-right account picture: same 40px circle as the other top
+   bar buttons so the row stays perfectly aligned, with the photo filling it. */
+.topbar-home .topbar-avatar {
+  width: 40px; height: 40px; margin: 0; flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text-2);
+  font-size: 15px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.topbar-home .topbar-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.topbar-home .topbar-avatar .icon { width: 22px; height: 22px; }
+.topbar-home .topbar-avatar:active { background: var(--surface-3); }
 
 /* Topbar search bar */
 .topbar-search-bar {

@@ -1409,6 +1409,15 @@ function topbarSearch(user) {
     onclick: () => { try { location.href = '/notifications'; } catch (e) {} },
   }, ico('bell'), bellBadge);
   Promise.resolve().then(() => refreshBellBadge());
+  /* Owner: «اضف ايقونة الفوق مثل بلاي ستور تبع صورة الحساب».
+     Play Store's top-right corner is the user's avatar, so the store gets the
+     same thing: the account photo (or the initial when the account has none, or
+     a plain user glyph for a guest) opening /account — /login for a guest.
+     It is the same avatarEl() the rest of the store uses, so the picture is
+     always the real signed-in photo. */
+  const accountBtn = avatarEl(user);
+  accountBtn.classList.add('topbar-avatar');
+  accountBtn.setAttribute('title', user ? t('حسابك') : t('تسجيل الدخول'));
   return el('div', { class: 'topbar' },
     el('div', { class: 'topbar-home' },
       el('a', { href: '/', class: 'brand', 'aria-label': 'Golden Store' }, el('img', { src: '/images/logo.png', alt: 'Golden Store' })),
@@ -1417,6 +1426,7 @@ function topbarSearch(user) {
       libraryBtn,
       bellBtn,
       searchBtn,
+      accountBtn,
     ),
   );
 }

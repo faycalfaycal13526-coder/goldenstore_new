@@ -933,45 +933,19 @@ html[dir="ltr"] .more-bar > .icon-btn .icon { transform: scaleX(-1); }
   transition: color .2s ease, transform .22s ease, opacity .2s ease;
 }
 
-/* ---- interactions: press, hover, hover-lift, active bounce --------------
-   Every effect is a transform/color change (compositor-friendly) and every
-   one of them is disabled under prefers-reduced-motion, including the one-shot
-   bounce fired when a tab becomes active. */
-.navitem:hover .pill-ico { background: rgba(244,192,31,.10); color: var(--gold); }
-.navitem:hover .pill-ico .icon { transform: translateY(-1px) scale(1.06); }
-.navitem:hover .nav-label { color: var(--gold); }
-
-/* the finger lands: the whole item sinks a little and the icon shrinks */
-.navitem:active .pill-ico { transform: scale(.9); }
-.navitem:active .pill-ico .icon { transform: scale(.94); }
-.navitem:active .nav-label { transform: scale(.97); }
-
-.navitem.active { color: var(--nav); font-weight: 800; }
-.navitem.active .pill-ico { background: var(--nav-bg); color: var(--nav); }
-
-/* a soft gold ripple where the finger touched */
-.navitem .tap-ripple {
-  position: absolute; width: 10px; height: 10px; border-radius: 50%;
-  background: currentColor; opacity: .3; pointer-events: none;
-  transform: translate(-50%, -50%) scale(0);
-  animation: nav-ripple .5s ease-out forwards;
-}
-@keyframes nav-ripple {
-  to { transform: translate(-50%, -50%) scale(9); opacity: 0; }
-}
-/* one-shot bounce on the item that just became active */
-.navitem.just-activated .pill-ico .icon { animation: nav-pop .42s cubic-bezier(.34,1.56,.64,1); }
-@keyframes nav-pop {
-  0% { transform: scale(.82); }
-  55% { transform: scale(1.14); }
-  100% { transform: scale(1); }
-}
+/* ---- the only interaction left: a barely-there press ------------------
+   Owner: «الافكتات لم تعجبني» → «أبقِ الضغط الخفيف فقط». There is NO ripple,
+   NO hover lift, NO growth and NO bounce any more. While a finger is on an
+   item the pill and the glyph shrink to 95% — nothing else moves.
+   --------------------------------------------------------------------- */
+.navitem:active .pill-ico,
+.navitem:active .pill-ico .icon { transform: scale(.95); }
 @media (prefers-reduced-motion: reduce) {
   .navitem .pill-ico,
   .navitem .pill-ico .icon,
   .navitem .nav-label { transition: none; }
-  .navitem .tap-ripple,
-  .navitem.just-activated .pill-ico .icon { animation: none; }
+  .navitem:active .pill-ico,
+  .navitem:active .pill-ico .icon { transform: none; }
 }
 .navitem.active .pill-ico { background: var(--nav-bg); color: var(--nav); }
 .navitem.active .icon { color: var(--nav); }

@@ -28,7 +28,7 @@
   --radius: 18px;
   --radius-sm: 12px;
   --maxw: 720px;
-  --nav-h: 58px;
+  --nav-h: 72px;
   --bar-h: 60px;
   --font: 'Tajawal', 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -906,26 +906,30 @@ html[dir="ltr"] .more-bar > .icon-btn .icon { transform: scaleX(-1); }
    and the captions keep the exact position they had inside the old 68px bar,
    they are simply no longer lifted by the extra 10px of empty bar above them.
    Keep this number in sync with --nav-h: it is the space the items need. */
+/* Play Store's own numbers, measured from the owner's screenshot:
+     72px bar · 56x34 active pill · 10px pill→caption · ~11px caption
+   Top inset 6px, bottom inset 8px: 6 + 34 + 10 + 13 + 8 ≈ 71, i.e. the bar. */
 .navitem {
   position: relative;
   flex: 1; display: flex; flex-direction: column;
-  align-items: center; justify-content: flex-end; gap: 2px;
-  padding-bottom: 1px; overflow: hidden;
-  color: var(--text-2); font-size: 11.5px; font-weight: 700;  /* thicker captions */
+  align-items: center; justify-content: flex-start; gap: 10px;
+  padding: 6px 0 8px; overflow: hidden;
+  color: var(--text-2); font-size: 11px; font-weight: 600;
   letter-spacing: 0;
   -webkit-tap-highlight-color: transparent;
 }
 .navitem .pill-ico {
   display: flex; align-items: center; justify-content: center;
-  width: 60px; height: 30px; border-radius: 999px;
+  width: 56px; height: 34px; flex: 0 0 34px; border-radius: 999px;
   transition: background .2s ease, color .2s ease, transform .22s cubic-bezier(.34,1.56,.64,1);
 }
 .navitem .pill-ico .icon {
-  width: 25px; height: 25px;
+  width: 24px; height: 24px;
   transition: transform .22s cubic-bezier(.34,1.56,.64,1), color .2s ease;
 }
 .navitem .nav-label {
-  font-weight: 700; line-height: 1.15;
+  font-weight: 600; line-height: 1.2; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: color .2s ease, transform .22s ease, opacity .2s ease;
 }
 

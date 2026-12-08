@@ -271,23 +271,20 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
 .dl-shots::-webkit-scrollbar { display: none; }
 .dl-shot {
   --shot-h: 234px;
-  --shot-w: 132px;
   position: relative; flex: 0 0 auto;
-  display: flex; align-items: center; justify-content: center;
-  width: var(--shot-w); height: var(--shot-h);
+  display: block;
+  height: var(--shot-h); width: auto;   /* the card hugs its picture */
   padding: 0; margin: 0; border-radius: 10px;
-  /* the frame the owner asked for: a visible 2px edge around every picture */
-  border: 2px solid rgba(244,192,31,.55);
-  box-shadow: 0 6px 18px rgba(0,0,0,.45);
-  background: #08080a; overflow: hidden; cursor: zoom-in;
+  border: 0; box-shadow: none;          /* NO gold frame (owner) */
+  background: transparent; overflow: hidden; cursor: zoom-in;
   scroll-snap-align: start; scroll-snap-stop: always;
   -webkit-appearance: none; appearance: none;
   -webkit-tap-highlight-color: transparent;
 }
 .dl-shot img {
-  display: block; width: 100%; height: 100%;
-  object-fit: contain;              /* never crop or stretch, exactly like the store */
-  background: #08080a; user-select: none; -webkit-user-drag: none;
+  display: block; height: 100%; width: auto; max-width: none;
+  object-fit: cover;                /* picture and card are the same box: no bars */
+  background: transparent; user-select: none; -webkit-user-drag: none;
 }
 /* landscape: as wide as the strip, exact 16:9, centred (the store's phone rule) */
 .dl-shot.is-landscape {
@@ -296,8 +293,6 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
 }
 .dl-shot.is-landscape img { width: 100%; height: 100%; object-fit: cover; }
 .dl-shot.is-square { width: var(--shot-h); }
-:root[data-theme="light"] .dl-shot { border-color: rgba(199,154,6,.5); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
-:root[data-theme="light"] .dl-shot img { background: #fff; }
 
 /* videos: centered, one size bigger than before, same frames as a screenshot */
 .dl-videos {
@@ -316,8 +311,8 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   display: flex; align-items: center; justify-content: center;
   width: var(--shot-w); height: var(--shot-h);
   padding: 0; margin: 0; cursor: pointer; scroll-snap-align: center;
-  border: 2px solid rgba(244,192,31,.55); border-radius: 10px; overflow: hidden;
-  box-shadow: 0 6px 18px rgba(0,0,0,.45); background: #08080a;
+  border: 0; border-radius: 10px; overflow: hidden;
+  box-shadow: none; background: #08080a;
   color: inherit; font-family: inherit; text-align: start;
   -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent;
 }
@@ -333,7 +328,6 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   align-self: center; margin-inline: auto;
 }
 .dl-video.is-wide img { object-fit: cover; }
-:root[data-theme="light"] .dl-video { border-color: rgba(199,154,6,.5); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
 .dl-video-play {
   position: absolute; inset: 0; margin: auto;
   width: 56px; height: 56px; border-radius: 50%;
@@ -547,11 +541,11 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   </div>
 </footer>
 
-<script defer src="/js/icons.js?v=20261127t"></script>
-<script defer src="/js/store-settings.js?v=20261127t"></script>
-  <script defer src="/js/content-i18n.js?v=20261127t"></script>
-  <script defer src="/js/lang.js?v=20261127t"></script>
-<script defer src="/js/download.js?v=20261127t"></script>
-  <script defer src="/js/notification-hub.js?v=20261127t"></script>
+<script defer src="/js/icons.js?v=20261127u"></script>
+<script defer src="/js/store-settings.js?v=20261127u"></script>
+  <script defer src="/js/content-i18n.js?v=20261127u"></script>
+  <script defer src="/js/lang.js?v=20261127u"></script>
+<script defer src="/js/download.js?v=20261127u"></script>
+  <script defer src="/js/notification-hub.js?v=20261127u"></script>
 </body>
 </html>

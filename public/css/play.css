@@ -28,7 +28,7 @@
   --radius: 18px;
   --radius-sm: 12px;
   --maxw: 720px;
-  --nav-h: 68px;
+  --nav-h: 58px;
   --bar-h: 60px;
   --font: 'Tajawal', 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -900,23 +900,26 @@ html[dir="ltr"] .more-bar > .icon-btn .icon { transform: scaleX(-1); }
 .bottomnav-inner {
   max-width: var(--maxw); margin: 0 auto; height: var(--nav-h);
   display: flex; align-items: stretch;
-  /* Play Store sits its labels on the very bottom edge of the bar; the old
-     «justify-content: center» on every item left ~4px of dead space under the
-     captions, which made the whole bar read as «مرتفع قليلا». */
   padding-block: 0;
 }
+/* Owner: «خفض الشريط ليس الايقونات». The BAR is what gets shorter — the icons
+   and the captions keep the exact position they had inside the old 68px bar,
+   they are simply no longer lifted by the extra 10px of empty bar above them.
+   Keep this number in sync with --nav-h: it is the space the items need. */
 .navitem {
   flex: 1; display: flex; flex-direction: column;
   align-items: center; justify-content: flex-end; gap: 2px;
-  padding-bottom: 1px;
-  color: var(--text-2); font-size: 11px; font-weight: 500;
+  padding-bottom: 1px; overflow: hidden;
+  color: var(--text-2); font-size: 11.5px; font-weight: 700;  /* thicker captions */
+  letter-spacing: 0;
 }
 .navitem .pill-ico {
   display: flex; align-items: center; justify-content: center;
-  width: 60px; height: 32px; border-radius: 999px; transition: background .15s;
+  width: 60px; height: 30px; border-radius: 999px; transition: background .15s;
 }
-.navitem .pill-ico .icon { width: 26px; height: 26px; }
-.navitem.active { color: var(--nav); font-weight: 700; }
+.navitem .pill-ico .icon { width: 25px; height: 25px; }
+.navitem .nav-label { font-weight: 700; line-height: 1.15; }
+.navitem.active { color: var(--nav); font-weight: 800; }
 .navitem.active .pill-ico { background: var(--nav-bg); color: var(--nav); }
 .navitem.active .icon { color: var(--nav); }
 

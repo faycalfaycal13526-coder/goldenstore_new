@@ -253,7 +253,8 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
 .dl-media-block .dl-section-head h2 { font-size: 18px; }
 .dl-media-block .dl-section-head p { font-size: 12.5px; }
 .dl-shots {
-  display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 14px;
+  display: flex; gap: 10px; overflow-x: auto; padding: 4px 0 14px;
+  box-sizing: border-box; max-width: 100%;
   scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
 }
@@ -272,12 +273,13 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
 }
 /* landscape: as wide as the strip, exact 16:9, centred */
 .dl-shot.is-landscape {
-  width: calc(100% - 24px); height: auto; aspect-ratio: 16 / 9; align-self: center;
+  width: 100%; max-width: 100%; height: auto; aspect-ratio: 16 / 9; align-self: center;
 }
 .dl-shot.is-landscape img { width: 100%; height: 100%; object-fit: cover; }
 .dl-shot.is-square { width: var(--shot-h); }
 
-.dl-videos { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 14px;
+.dl-videos { display: flex; gap: 10px; overflow-x: auto; padding: 4px 0 14px;
+  box-sizing: border-box; max-width: 100%;
   scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
 .dl-video {
   --shot-h: 234px;
@@ -292,8 +294,11 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   display: block; width: 100%; height: 100%; object-fit: cover;
   user-select: none; -webkit-user-drag: none;
 }
-/* a normal video uses the landscape 16:9 frame, a Short the portrait one */
-.dl-video.is-wide { width: calc(100% - 24px); height: auto; aspect-ratio: 16 / 9; align-self: center; }
+/* A normal video is a SMALL 16:9 tile — deliberately smaller than a
+   screenshot, because the owner asked for it («اجعله صغير»). A Short keeps
+   the portrait screenshot frame. */
+.dl-video.is-wide { width: 168px; height: 94px; }
+.dl-video.is-tall { width: var(--shot-w); height: var(--shot-h); }
 .dl-video-play {
   position: absolute; inset: 0; margin: auto;
   width: 46px; height: 46px; border-radius: 50%;

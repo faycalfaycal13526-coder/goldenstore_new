@@ -398,9 +398,13 @@ function listRow(a, opts = {}) {
         el('span', null, formatBytes(a.size_bytes || 0)),
       ),
     ),
+    /* Owner: «احذف زر التنزيل الاخضر المدور». The row is a link to the item
+       page, so the round green shortcut added a second, competing action and
+       sat on top of the size line. Only the installed badge remains; a row that
+       is not installed simply has no trailing control. */
     opts.installed
       ? el('span', { class: 'badge' }, ico('check', 'icon icon-sm'), t('مثبّت'))
-      : el('span', { class: 'row-dl-btn' }, ico('download', 'icon')),
+      : null,
   );
 }
 

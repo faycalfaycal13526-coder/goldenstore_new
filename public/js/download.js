@@ -206,76 +206,110 @@
       });
     }
 
-    // 2) screenshots strip
-    var shots = Array.isArray(data.screenshots) ? data.screenshots.filter(function (x) { return x && x.url; }) : [];
     var host = document.getElementById('dlMedia');
     var strip = document.getElementById('dlShots');
     var vids = document.getElementById('dlVideos');
     if (!host) return;
+
+    // 2) screenshots — same card geometry as the store details page:
+    //    portrait 132×234, landscape full-width 16:9, square 234×234.
+    var shots = Array.isArray(data.screenshots) ? data.screenshots.filter(function (x) { return x && x.url; }) : [];
     if (strip) {
       strip.innerHTML = '';
-      if (shots.length) {
-        shots.forEach(function (sh) {
-          var fig = elx('figure', 'dl-shot');
-          var img = elx('img');
-          img.src = sh.url; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-          fig.appendChild(img);
-          strip.appendChild(fig);
-        });
-        var shotsSection = document.getElementById('dlShotsSection');
-        if (shotsSection) shotsSection.hidden = false;
-      }
+      shots.forEach(function (sh, i) {
+        var img = elx('img');
+        img.src = sh.url; img.alt = ''; img.loading = i < 2 ? 'eager' : 'lazy'; img.decoding = 'async';
+        var card = elx('button', 'dl-shot');
+        card.type = 'button';
+        card.setAttribute('role', 'listitem');
+        card.setAttribute('aria-label', t('لقطات الشاشة') + ' ' + (i + 1) + ' / ' + shots.length);
+        card.appendChild(img);
+        function orient() {
+          var w = img.naturalWidth, h = img.naturalHeight;
+          if (!w || !h) return;
+          var r = w / h;
+          card.classList.remove('is-portrait', 'is-landscape', 'is-square');
+          card.classList.add(r >= 1.15 ? 'is-landscape' : r <= 0.85 ? 'is-portrait' : 'is-square');
+        }
+        img.addEventListener('load', orient);
+        if (img.complete && img.naturalWidth) orient();
+        card.addEventListener('click', function () { openShot(sh.url, card.classList.contains('is-landscape')); });
+        strip.appendChild(card);
+      });
+      var shotsSection = document.getElementById('dlShotsSection');
+      if (shotsSection) shotsSection.hidden = !shots.length;
     }
 
-    // 3) YouTube videos + Shorts
+    // 3) YouTube videos + Shorts. A video is a card of the SAME size as a
+    //    screenshot — never a bigger, separate element. A custom poster
+    //    uploaded from the console replaces i.ytimg.com when present.
     var list = Array.isArray(data.videos) ? data.videos.filter(function (v) { return v && v.video_id; }) : [];
     if (vids) {
       vids.innerHTML = '';
-      list.forEach(function (v) {
+      list.forEach(function (v, i) {
         var isShort = v.kind === 'short';
-        var card = elx('button', 'dl-video' + (isShort ? ' is-short' : ''));
+        var custom = String(v.thumb_url || '').trim();
+        var card = elx('button', 'dl-video' + (isShort ? ' is-tall' : ' is-wide'));
         card.type = 'button';
-        card.setAttribute('aria-label', v.title || t('تشغيل الفيديو'));
+        card.setAttribute('role', 'listitem');
+        card.setAttribute('aria-label', (isShort ? t('شورت يوتيوب') : t('فيديو يوتيوب'))
+          + (v.title ? ' — ' + v.title : ''));
         var thumb = elx('img');
-        thumb.src = 'https://i.ytimg.com/vi/' + v.video_id + '/hqdefault.jpg';
-        thumb.alt = ''; thumb.loading = 'lazy';
+        thumb.src = custom || ('https://i.ytimg.com/vi/' + v.video_id + '/hqdefault.jpg');
+        thumb.alt = ''; thumb.loading = i < 2 ? 'eager' : 'lazy'; thumb.decoding = 'async';
+        thumb.setAttribute('data-thumb', custom ? 'custom' : 'youtube');
+        // YouTube's poster can 404 on a removed/private video — hide the broken
+        // image so the card stays a clean dark frame with the play badge.
+        thumb.addEventListener('error', function () { thumb.style.visibility = 'hidden'; });
         card.appendChild(thumb);
         card.appendChild(elx('span', 'dl-video-play', '▶'));
-        if (v.title) card.appendChild(elx('span', 'dl-video-title', v.title));
         card.addEventListener('click', function () { openVideo(v, isShort); });
         vids.appendChild(card);
       });
-      if (list.length) {
-        var vSection = document.getElementById('dlVideosSection');
-        if (vSection) vSection.hidden = false;
-      }
+      var vSection = document.getElementById('dlVideosSection');
+      if (vSection) vSection.hidden = !list.length;
     }
-    if (shots.length || list.length) host.hidden = false;
+    host.hidden = !(shots.length || list.length);
+  }
+
+  /* ---- one lightbox for screenshots and videos ----------------------- */
+  function mountLightbox(boxClass, content) {
+    var overlay = elx('div', 'dl-lb');
+    var box = elx('div', 'dl-lb-box' + (boxClass ? ' ' + boxClass : ''));
+    var close = elx('button', 'dl-lb-close', '✕');
+    close.type = 'button';
+    close.setAttribute('aria-label', t('إغلاق'));
+    function shut() {
+      overlay.remove();
+      document.body.style.overflow = '';
+      document.removeEventListener('keydown', esc);
+    }
+    function esc(e) { if (e.key === 'Escape') shut(); }
+    close.addEventListener('click', shut);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) shut(); });
+    document.addEventListener('keydown', esc);
+    box.appendChild(close);
+    box.appendChild(content);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    document.body.style.overflow = 'hidden';
+    close.focus();
+  }
+
+  function openShot(url, landscape) {
+    var img = elx('img');
+    img.src = url; img.alt = '';
+    mountLightbox(landscape ? '' : 'is-portrait', img);
   }
 
   function openVideo(v, isShort) {
-    var overlay = elx('div', 'dl-video-modal');
-    var box = elx('div', 'dl-video-modal-box' + (isShort ? ' is-short' : ''));
     var frame = document.createElement('iframe');
     frame.src = 'https://www.youtube.com/embed/' + v.video_id + '?autoplay=1&rel=0&playsinline=1';
     frame.title = v.title || 'YouTube';
     frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture');
     frame.setAttribute('allowfullscreen', 'allowfullscreen');
     frame.setAttribute('loading', 'lazy');
-    var close = elx('button', 'dl-video-close', '✕');
-    close.type = 'button';
-    close.setAttribute('aria-label', t('إغلاق'));
-    function shut() { overlay.remove(); document.body.style.overflow = ''; }
-    close.addEventListener('click', shut);
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) shut(); });
-    document.addEventListener('keydown', function esc(e) {
-      if (e.key === 'Escape') { document.removeEventListener('keydown', esc); shut(); }
-    });
-    box.appendChild(close);
-    box.appendChild(frame);
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-    document.body.style.overflow = 'hidden';
+    mountLightbox(isShort ? 'is-portrait' : '', frame);
   }
 
   refresh();

@@ -912,9 +912,11 @@ app.get('/app-update', async (c) => {
   const media = {
     logo_url: row && row.logo_key ? icon_url(row.logo_key, c.env, 320) : null,
     screenshots: shots.map((k: string) => ({ key: k, url: shot_url(k, c.env) })).filter((x: any) => x.url),
+    // A custom poster uploaded from «مركز التحديث» wins over i.ytimg.com.
     videos: vids.map((v: any) => ({
       video_id: v.video_id, kind: v.kind, title: v.title || '',
-      thumb_url: `https://i.ytimg.com/vi/${v.video_id}/hqdefault.jpg`,
+      thumb_url: (v.thumb_key ? shot_url(v.thumb_key, c.env) : null)
+        || `https://i.ytimg.com/vi/${v.video_id}/hqdefault.jpg`,
     })),
   };
   return c.json({ ...out, ...media, update: { ...out } });
@@ -993,10 +995,18 @@ app.post('/admin/app-update/media', async (c) => {
   if (shots !== null) { sets.push('screenshots = ?'); binds.push(JSON.stringify(shots)); }
   if (vids !== null) {
     sets.push('videos = ?');
-    binds.push(JSON.stringify(vids.map((v: any) => ({
-      video_id: String(v.video_id), kind: v.kind === 'short' ? 'short' : 'video',
-      title: sanitizeText(v.title, 120),
-    }))));
+    binds.push(JSON.stringify(vids.map((v: any) => {
+      // A custom poster is uploaded to vthumb/ first; `videoThumbKey` rejects
+      // anything outside that folder, so a hand-crafted body can never point
+      // the download page at an arbitrary object.
+      const tk = videoThumbKey(v && v.thumb_key);
+      const out: any = {
+        video_id: String(v.video_id), kind: v.kind === 'short' ? 'short' : 'video',
+        title: sanitizeText(v.title, 120),
+      };
+      if (tk) out.thumb_key = tk;
+      return out;
+    })));
   }
   if (sets.length) {
     try {
@@ -1029,9 +1039,50 @@ app.get('/admin/app-update/media', async (c) => {
     screenshots: shots.map((k: string) => ({ key: k, url: shot_url(k, c.env) })),
     videos: vids.map((v: any) => ({
       video_id: v.video_id, kind: v.kind, title: v.title || '',
-      thumb_url: `https://i.ytimg.com/vi/${v.video_id}/hqdefault.jpg`,
+      thumb_key: v.thumb_key || null,
+      thumb_url: (v.thumb_key ? shot_url(v.thumb_key, c.env) : null)
+        || `https://i.ytimg.com/vi/${v.video_id}/hqdefault.jpg`,
       embed_url: `https://www.youtube.com/embed/${v.video_id}`,
     })),
+  });
+});
+
+// Set / clear the poster of ONE download-page video. Mirrors the per-app
+// route so the console never has to re-save the whole media list.
+app.post('/admin/app-update/media/thumb', async (c) => {
+  const admin = await requireAdmin(c, async () => {}).catch(() => null);
+  if (admin) return admin;
+  const body = await c.req.json().catch(() => ({}));
+  const vid = String(body.video_id || '');
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(vid)) return c.json({ error: 'invalid_video_id' }, 400);
+  const tk = videoThumbKey(body.thumb_key);
+  if (body.thumb_key != null && body.thumb_key !== '' && tk === undefined)
+    return c.json({ error: 'invalid_thumb_key' }, 400);
+  await ensureReleaseTable(c.env.DB);
+  for (const sql of [`ALTER TABLE app_updates ADD COLUMN videos TEXT`]) {
+    try { await c.env.DB.prepare(sql).run(); } catch {}
+  }
+  const row: any = await c.env.DB.prepare("SELECT videos FROM app_updates WHERE id = 'current'").first().catch(() => null);
+  let list: any[] = [];
+  try { list = JSON.parse((row && row.videos) || '[]'); } catch {}
+  if (!Array.isArray(list)) list = [];
+  let hit = false;
+  list = list.map((v: any) => {
+    if (!v || String(v.video_id) !== vid) return v;
+    hit = true;
+    const next = { ...v };
+    if (tk) next.thumb_key = tk; else delete next.thumb_key;
+    return next;
+  });
+  if (!hit) return c.json({ error: 'not_found' }, 404);
+  try {
+    await c.env.DB.prepare("UPDATE app_updates SET videos = ? WHERE id = 'current'")
+      .bind(JSON.stringify(list)).run();
+  } catch { return c.json({ error: 'save_failed' }, 500); }
+  return c.json({
+    ok: true,
+    thumb_url: (tk ? shot_url(tk, c.env) : null)
+      || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`,
   });
 });
 

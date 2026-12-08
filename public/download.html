@@ -162,17 +162,22 @@ a { color: inherit; text-decoration: none; }
 .dl-check-status.is-ok { color: var(--gold); }
 .dl-check-status.is-error { color: #ff9b9b; }
 .dl-visual { display: grid; place-items: center; }
+/* The uploaded store logo fills its frame edge to edge (no inner padding). */
 .dl-visual-inner {
-  position: relative; width: min(280px, 100%); aspect-ratio: 1; border-radius: 42px;
+  position: relative; width: min(340px, 100%); aspect-ratio: 1; border-radius: 42px;
   display: grid; place-items: center;
   background: radial-gradient(circle at 30% 25%, rgba(244,192,31,.24), rgba(244,192,31,.03) 60%, transparent 75%);
   border: 1px solid rgba(244,192,31,.3);
   box-shadow: 0 30px 90px rgba(244,192,31,.12), inset 0 0 60px rgba(244,192,31,.06);
+  overflow: hidden;
 }
-.dl-visual-inner img { width: 66%; height: 66%; object-fit: contain; filter: drop-shadow(0 18px 34px rgba(0,0,0,.45)); }
+.dl-visual-inner img {
+  width: 100%; height: 100%; object-fit: cover; object-position: center;
+  filter: drop-shadow(0 18px 34px rgba(0,0,0,.45));
+}
 .dl-visual-ring {
   position: absolute; inset: -14px; border-radius: 54px;
-  border: 1px dashed rgba(244,192,31,.28);
+  border: 1px dashed rgba(244,192,31,.28); pointer-events: none;
 }
 :root[data-theme="light"] .dl-visual-inner img { filter: drop-shadow(0 18px 30px rgba(0,0,0,.18)); }
 
@@ -221,7 +226,7 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   .dl-hero { padding: 38px 0 32px; }
   .dl-hero-grid { grid-template-columns: 1fr; gap: 26px; }
   .dl-visual { order: -1; }
-  .dl-visual-inner { width: 190px; border-radius: 30px; }
+  .dl-visual-inner { width: 260px; border-radius: 30px; }
   .dl-visual-ring { inset: -10px; border-radius: 40px; }
   .dl-features { grid-template-columns: repeat(2, 1fr); }
   .dl-footer-copy { text-align: center; width: 100%; }
@@ -234,49 +239,80 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 
-/* ---- Round 40: download-page media (screenshots + YouTube videos) ---- */
+/* ---- Round 41: download-page media — Play-Store geometry --------------
+   The owner's report: the screenshots were huge and the video card did not
+   look like anything in the store. Every card here now uses the EXACT phone
+   geometry of the app/games details page (.shot-card in play.css):
+     portrait 9:16 = 132 × 234, landscape 16:9 = full width, 8px corners,
+     object-fit cover inside the card and contain inside the lightbox.
+   A video is a card of the same size — never a separate, larger element — and
+   it accepts a CUSTOM thumbnail uploaded from the console.
+   ----------------------------------------------------------------------- */
+.dl-media-block { margin-top: 26px; }
+.dl-media-block .dl-section-head { text-align: start; margin-bottom: 12px; }
+.dl-media-block .dl-section-head h2 { font-size: 18px; }
+.dl-media-block .dl-section-head p { font-size: 12.5px; }
 .dl-shots {
-  display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 14px;
+  display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 14px;
   scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 .dl-shot {
-  flex: 0 0 auto; width: 178px; margin: 0; scroll-snap-align: start;
-  border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
-  background: var(--surface-2);
+  --shot-h: 234px;
+  --shot-w: 132px;
+  flex: 0 0 auto; width: var(--shot-w); height: var(--shot-h); margin: 0;
+  scroll-snap-align: start; scroll-snap-stop: always;
+  border: 0; border-radius: 8px; overflow: hidden; background: #08080a;
+  padding: 0; cursor: zoom-in; -webkit-appearance: none; appearance: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.dl-shot img { display: block; width: 100%; height: 316px; object-fit: cover; }
-.dl-videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.dl-shot img {
+  display: block; width: 100%; height: 100%;
+  object-fit: cover; background: #08080a; user-select: none; -webkit-user-drag: none;
+}
+/* landscape: as wide as the strip, exact 16:9, centred */
+.dl-shot.is-landscape {
+  width: calc(100% - 24px); height: auto; aspect-ratio: 16 / 9; align-self: center;
+}
+.dl-shot.is-landscape img { width: 100%; height: 100%; object-fit: cover; }
+.dl-shot.is-square { width: var(--shot-h); }
+
+.dl-videos { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 14px;
+  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
 .dl-video {
-  position: relative; display: block; width: 100%; padding: 0; cursor: pointer;
-  border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
-  background: var(--surface-2); color: inherit; font-family: inherit; text-align: start;
+  --shot-h: 234px;
+  --shot-w: 132px;
+  position: relative; flex: 0 0 auto; width: var(--shot-w); height: var(--shot-h);
+  padding: 0; margin: 0; cursor: pointer; scroll-snap-align: start;
+  border: 0; border-radius: 8px; overflow: hidden; background: #08080a;
+  color: inherit; font-family: inherit; text-align: start;
+  -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent;
 }
-.dl-video img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }
-.dl-video.is-short { max-width: 220px; }
-.dl-video.is-short img { aspect-ratio: 9/16; }
+.dl-video img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  user-select: none; -webkit-user-drag: none;
+}
+/* a normal video uses the landscape 16:9 frame, a Short the portrait one */
+.dl-video.is-wide { width: calc(100% - 24px); height: auto; aspect-ratio: 16 / 9; align-self: center; }
 .dl-video-play {
-  position: absolute; inset-inline-start: 10px; top: 10px;
-  width: 34px; height: 34px; border-radius: 50%;
-  display: grid; place-items: center; background: rgba(0,0,0,.62);
-  color: #fff; font-size: 14px;
+  position: absolute; inset: 0; margin: auto;
+  width: 46px; height: 46px; border-radius: 50%;
+  display: grid; place-items: center; background: rgba(255,255,255,.94);
+  color: #1a1400; font-size: 15px; box-shadow: 0 8px 22px rgba(0,0,0,.45);
 }
-.dl-video-title {
-  display: block; padding: 10px 12px; font-size: 13px; font-weight: 700;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.dl-video-modal {
+/* lightbox (screenshots + video player) */
+.dl-lb {
   position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
-  background: rgba(0,0,0,.86); padding: 16px;
+  background: rgba(4,4,6,.97); padding: 16px;
 }
-.dl-video-modal-box { position: relative; width: 100%; max-width: 960px; }
-.dl-video-modal-box.is-short { max-width: 400px; }
-.dl-video-modal-box iframe {
-  width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 14px; background: #000;
-}
-.dl-video-modal-box.is-short iframe { aspect-ratio: 9/16; }
-.dl-video-close {
-  position: absolute; top: -44px; inset-inline-end: 0;
-  width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3);
+.dl-lb-box { position: relative; width: 100%; max-width: 960px; }
+.dl-lb-box.is-portrait { max-width: 420px; }
+.dl-lb img { display: block; width: 100%; max-height: 86vh; object-fit: contain; border-radius: 12px; }
+.dl-lb iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; }
+.dl-lb-box.is-portrait iframe { aspect-ratio: 9 / 16; }
+.dl-lb-close {
+  position: absolute; top: -46px; inset-inline-end: 0;
+  width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3);
   background: rgba(255,255,255,.12); color: #fff; font-size: 16px; cursor: pointer;
 }
 </style>
@@ -345,6 +381,25 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
           <p id="downloadHelp" class="dl-help"></p>
           <p id="updateStatus" class="dl-check-status" role="status" aria-live="polite"></p>
         </div>
+
+        <!-- Round 41: screenshots and videos live UNDER the download button,
+             inside the same column, exactly as the owner asked. -->
+        <div id="dlMedia" hidden>
+          <section class="dl-media-block" id="dlShotsSection" hidden>
+            <div class="dl-section-head">
+              <h2 data-i18n="صور التطبيق">صور التطبيق</h2>
+              <p data-i18n="لقطات من داخل تطبيق Golden Store.">لقطات من داخل تطبيق Golden Store.</p>
+            </div>
+            <div class="dl-shots" id="dlShots" role="list"></div>
+          </section>
+          <section class="dl-media-block" id="dlVideosSection" hidden>
+            <div class="dl-section-head">
+              <h2 data-i18n="فيديوهات التطبيق">فيديوهات التطبيق</h2>
+              <p data-i18n="مقاطع يوتيوب وشورتات من المتجر.">مقاطع يوتيوب وشورتات من المتجر.</p>
+            </div>
+            <div class="dl-videos" id="dlVideos" role="list"></div>
+          </section>
+        </div>
       </div>
       <div class="dl-visual">
         <div class="dl-visual-inner"><span class="dl-visual-ring"></span><img src="/images/logo.png" alt="Golden Store"></div>
@@ -390,27 +445,6 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
     </div>
   </section>
 
-  <div id="dlMedia" hidden>
-    <section class="dl-section" id="dlShotsSection" hidden>
-      <div class="wrap">
-        <div class="dl-section-head">
-          <h2 data-i18n="صور التطبيق">صور التطبيق</h2>
-          <p data-i18n="لقطات من داخل تطبيق Golden Store.">لقطات من داخل تطبيق Golden Store.</p>
-        </div>
-        <div class="dl-shots" id="dlShots" role="list"></div>
-      </div>
-    </section>
-    <section class="dl-section" id="dlVideosSection" hidden>
-      <div class="wrap">
-        <div class="dl-section-head">
-          <h2 data-i18n="فيديوهات التطبيق">فيديوهات التطبيق</h2>
-          <p data-i18n="مقاطع يوتيوب وشورتات من المتجر.">مقاطع يوتيوب وشورتات من المتجر.</p>
-        </div>
-        <div class="dl-videos" id="dlVideos" role="list"></div>
-      </div>
-    </section>
-  </div>
-
 </main>
 
 <footer class="dl-footer">
@@ -424,11 +458,11 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   </div>
 </footer>
 
-<script defer src="/js/icons.js?v=20261127q"></script>
-<script defer src="/js/store-settings.js?v=20261127q"></script>
-  <script defer src="/js/content-i18n.js?v=20261127q"></script>
-  <script defer src="/js/lang.js?v=20261127q"></script>
-<script defer src="/js/download.js?v=20261127q"></script>
-  <script defer src="/js/notification-hub.js?v=20261127q"></script>
+<script defer src="/js/icons.js?v=20261127r"></script>
+<script defer src="/js/store-settings.js?v=20261127r"></script>
+  <script defer src="/js/content-i18n.js?v=20261127r"></script>
+  <script defer src="/js/lang.js?v=20261127r"></script>
+<script defer src="/js/download.js?v=20261127r"></script>
+  <script defer src="/js/notification-hub.js?v=20261127r"></script>
 </body>
 </html>

@@ -2986,16 +2986,54 @@
       videoListEl.innerHTML = '';
       if (!videos.length) videoListEl.append(el('div', { class: 'gs-admin-video-empty' }, t('لا توجد فيديوهات بعد')));
       videos.forEach((v, i) => {
+        // Round 41 — a video on the download page gets a CUSTOM poster: the
+        // same thumbnail system the app/games pages already use. Uploading a
+        // picture writes a vthumb/ object; «حفظ» then stores its key on the
+        // video, and the download page prefers it over i.ytimg.com.
+        const fileInput = el('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
+        fileInput.addEventListener('change', async () => {
+          const f = fileInput.files && fileInput.files[0];
+          fileInput.value = '';
+          if (!f) return;
+          if (!/^image\//.test(f.type || '')) { toast(t('اختر صورة'), 'error'); return; }
+          try {
+            toast(t('جارٍ رفع الصورة المصغّرة…'));
+            const key = await r2Upload(f, 'video-thumb', 'goldenstore-app', () => {});
+            v.thumb_key = key;
+            v.thumb_url = URL.createObjectURL(f);
+            renderShot();
+            // Persist right away when the video already exists on the server.
+            try {
+              const r = await api('/api/admin/app-update/media/thumb', {
+                method: 'POST', body: { video_id: v.video_id, thumb_key: key },
+              });
+              if (r && r.thumb_url) { v.thumb_url = r.thumb_url; renderShot(); }
+            } catch (e) {}
+            toast(t('تم حفظ الصورة المصغّرة'), 'success');
+          } catch (e) { toast(t('فشل رفع الصورة المصغّرة'), 'error'); }
+        });
+        const thumbSrc = v.thumb_url || `https://i.ytimg.com/vi/${v.video_id}/hqdefault.jpg`;
         videoListEl.append(el('div', { class: 'gs-admin-video-row' },
           el('img', { class: 'gs-admin-video-thumb ' + (v.kind === 'short' ? 'is-short' : 'is-video'),
-            src: `https://i.ytimg.com/vi/${v.video_id}/hqdefault.jpg`, alt: '', loading: 'lazy' }),
+            src: thumbSrc, alt: t('صورة مصغّرة للفيديو'), loading: 'lazy',
+            'data-thumb': v.thumb_key ? 'custom' : 'youtube' }),
           el('div', { class: 'gs-admin-video-meta' },
             el('div', { class: 'gs-admin-video-badges' },
               el('span', { class: 'gs-admin-video-badge' + (v.kind === 'short' ? ' is-short' : '') },
-                v.kind === 'short' ? t('شورت') : t('فيديو عادي'))),
+                v.kind === 'short' ? t('شورت') : t('فيديو عادي')),
+              v.thumb_key ? el('span', { class: 'gs-admin-video-badge is-custom' }, t('صورة مخصّصة')) : null),
             el('strong', null, v.title || v.video_id)),
-          el('button', { class: 'btn btn-secondary btn-sm', type: 'button',
-            onclick: () => { videos.splice(i, 1); renderShot(); } }, ico('trash'), t('حذف'))));
+          el('div', { class: 'gs-admin-video-actions' },
+            fileInput,
+            el('button', { class: 'btn btn-secondary btn-sm', type: 'button',
+              onclick: () => fileInput.click() }, ico('image'), t('صورة مصغّرة')),
+            v.thumb_key ? el('button', { class: 'btn btn-secondary btn-sm', type: 'button',
+              onclick: async () => {
+                v.thumb_key = null; v.thumb_url = null; renderShot();
+                try { await api('/api/admin/app-update/media/thumb', { method: 'POST', body: { video_id: v.video_id, thumb_key: null } }); } catch (e) {}
+              } }, ico('youtube'), t('صورة يوتيوب')) : null,
+            el('button', { class: 'btn btn-secondary btn-sm', type: 'button',
+              onclick: () => { videos.splice(i, 1); renderShot(); } }, ico('trash'), t('حذف')))));
       });
     }
 
@@ -3008,7 +3046,7 @@
         logoKey = d.logo_key || null;
         logoUrl = d.logo_url || null;
         shots = Array.isArray(d.screenshots) ? d.screenshots.slice() : [];
-        videos = Array.isArray(d.videos) ? d.videos.map((v) => ({ video_id: v.video_id, kind: v.kind, title: v.title || '' })) : [];
+        videos = Array.isArray(d.videos) ? d.videos.map((v) => ({ video_id: v.video_id, kind: v.kind, title: v.title || '', thumb_key: v.thumb_key || null, thumb_url: v.thumb_url || null })) : [];
       } catch (e) {}
       renderShot();
     }
@@ -3051,7 +3089,9 @@
       try {
         await api('/api/admin/app-update/media', { method: 'POST', body: {
           logo_key: logoKey, screenshots: shots.map((x) => x.key),
-          videos: videos.map((v) => ({ video_id: v.video_id, kind: v.kind, title: v.title || '' })),
+          videos: videos.map((v) => (v.thumb_key
+            ? { video_id: v.video_id, kind: v.kind, title: v.title || '', thumb_key: v.thumb_key }
+            : { video_id: v.video_id, kind: v.kind, title: v.title || '' })),
         } });
         logAdminAction('حفظ شعار وصور صفحة التحميل');
         toast(t('تم حفظ الشعار والصور'), 'success');

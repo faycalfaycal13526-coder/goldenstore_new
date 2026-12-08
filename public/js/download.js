@@ -289,6 +289,9 @@
         strip.appendChild(card);
         cards.push(card);
       });
+      // RTL strips can be left parked at their END by the browser; always start
+      // on the first picture (0 is the inline-start in every modern engine).
+      try { strip.scrollLeft = 0; } catch (e) {}
       var shotsSection = document.getElementById('dlShotsSection');
       if (shotsSection) shotsSection.hidden = !urls.length;
     }

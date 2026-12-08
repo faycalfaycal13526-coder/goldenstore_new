@@ -246,6 +246,13 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   .dl-footer-copy { text-align: center; width: 100%; }
   .dl-footer-links { gap: 12px; }
 }
+@media (max-width: 480px) {
+  .dl-brand { font-size: 0; gap: 0; }
+  .dl-brand img { width: 32px; height: 32px; }
+  .dl-home span { display: none; }
+  .dl-home { padding: 8px 10px; }
+  .dl-topbar-inner { gap: 8px; }
+}
 @media (max-width: 380px) {
   .dl-features { grid-template-columns: 1fr; }
   .dl-title { font-size: 30px; }
@@ -265,7 +272,8 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   display: flex; align-items: stretch; gap: 16px;
   overflow-x: auto; overflow-y: hidden; box-sizing: border-box; max-width: 100%;
   overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch;
-  scroll-snap-type: x mandatory; scrollbar-width: none;
+  scroll-snap-type: x proximity; scrollbar-width: none;
+  scroll-padding-inline-start: 16px;
   padding: 6px 16px 16px;
 }
 .dl-shots::-webkit-scrollbar { display: none; }
@@ -299,7 +307,7 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   display: flex; align-items: center; justify-content: center; gap: 16px;
   overflow-x: auto; box-sizing: border-box; max-width: 100%;
   padding: 6px 16px 16px; scrollbar-width: none;
-  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
 }
 .dl-videos::-webkit-scrollbar { display: none; }
 /* one video only: no half-empty swipe strip, it simply sits centred */
@@ -541,11 +549,11 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   </div>
 </footer>
 
-<script defer src="/js/icons.js?v=20261127u"></script>
-<script defer src="/js/store-settings.js?v=20261127u"></script>
-  <script defer src="/js/content-i18n.js?v=20261127u"></script>
-  <script defer src="/js/lang.js?v=20261127u"></script>
-<script defer src="/js/download.js?v=20261127u"></script>
-  <script defer src="/js/notification-hub.js?v=20261127u"></script>
+<script defer src="/js/icons.js?v=20261127v"></script>
+<script defer src="/js/store-settings.js?v=20261127v"></script>
+  <script defer src="/js/content-i18n.js?v=20261127v"></script>
+  <script defer src="/js/lang.js?v=20261127v"></script>
+<script defer src="/js/download.js?v=20261127v"></script>
+  <script defer src="/js/notification-hub.js?v=20261127v"></script>
 </body>
 </html>

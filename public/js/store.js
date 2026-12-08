@@ -1541,6 +1541,7 @@ function bottomNav(active) {
   );
   document.body.append(nav);
   wireNavAutoHide(nav);
+  wireNavEffects(nav);
   renderSiteFooter();
 }
 
@@ -3489,3 +3490,46 @@ window.Store = {
 };
 
 document.addEventListener('DOMContentLoaded', boot);
+
+
+/* ---------------------------------------------------------------------------
+   Bottom-nav feel: a touch ripple and a one-shot bounce on the tab that just
+   became active. Purely cosmetic — never prevents the navigation, and a
+   pointer-down that turns into a scroll is cancelled.
+   --------------------------------------------------------------------------- */
+function wireNavEffects(nav) {
+  if (!nav || nav.dataset.effects === '1') return;
+  nav.dataset.effects = '1';
+
+  nav.querySelectorAll('.navitem').forEach((item) => {
+    item.addEventListener('pointerdown', (e) => {
+      const pill = item.querySelector('.pill-ico');
+      if (!pill) return;
+      const box = item.getBoundingClientRect();
+      const dot = document.createElement('span');
+      dot.className = 'tap-ripple';
+      dot.style.left = `${e.clientX - box.left}px`;
+      dot.style.top = `${e.clientY - box.top}px`;
+      dot.style.color = getComputedStyle(item).color;
+      pill.appendChild(dot);
+      setTimeout(() => dot.remove(), 520);
+    });
+  });
+
+  // The active class is the source of truth; animate it when it changes.
+  const seen = new WeakMap();
+  nav.querySelectorAll('.navitem').forEach((item) => {
+    seen.set(item, item.classList.contains('active'));
+  });
+  const mo = new MutationObserver(() => {
+    nav.querySelectorAll('.navitem').forEach((item) => {
+      const now = item.classList.contains('active');
+      if (now && !seen.get(item)) {
+        item.classList.add('just-activated');
+        setTimeout(() => item.classList.remove('just-activated'), 460);
+      }
+      seen.set(item, now);
+    });
+  });
+  mo.observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
+}

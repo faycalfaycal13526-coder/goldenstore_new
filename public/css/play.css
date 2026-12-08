@@ -907,19 +907,68 @@ html[dir="ltr"] .more-bar > .icon-btn .icon { transform: scaleX(-1); }
    they are simply no longer lifted by the extra 10px of empty bar above them.
    Keep this number in sync with --nav-h: it is the space the items need. */
 .navitem {
+  position: relative;
   flex: 1; display: flex; flex-direction: column;
   align-items: center; justify-content: flex-end; gap: 2px;
   padding-bottom: 1px; overflow: hidden;
   color: var(--text-2); font-size: 11.5px; font-weight: 700;  /* thicker captions */
   letter-spacing: 0;
+  -webkit-tap-highlight-color: transparent;
 }
 .navitem .pill-ico {
   display: flex; align-items: center; justify-content: center;
-  width: 60px; height: 30px; border-radius: 999px; transition: background .15s;
+  width: 60px; height: 30px; border-radius: 999px;
+  transition: background .2s ease, color .2s ease, transform .22s cubic-bezier(.34,1.56,.64,1);
 }
-.navitem .pill-ico .icon { width: 25px; height: 25px; }
-.navitem .nav-label { font-weight: 700; line-height: 1.15; }
+.navitem .pill-ico .icon {
+  width: 25px; height: 25px;
+  transition: transform .22s cubic-bezier(.34,1.56,.64,1), color .2s ease;
+}
+.navitem .nav-label {
+  font-weight: 700; line-height: 1.15;
+  transition: color .2s ease, transform .22s ease, opacity .2s ease;
+}
+
+/* ---- interactions: press, hover, hover-lift, active bounce --------------
+   Every effect is a transform/color change (compositor-friendly) and every
+   one of them is disabled under prefers-reduced-motion, including the one-shot
+   bounce fired when a tab becomes active. */
+.navitem:hover .pill-ico { background: rgba(244,192,31,.10); color: var(--gold); }
+.navitem:hover .pill-ico .icon { transform: translateY(-1px) scale(1.06); }
+.navitem:hover .nav-label { color: var(--gold); }
+
+/* the finger lands: the whole item sinks a little and the icon shrinks */
+.navitem:active .pill-ico { transform: scale(.9); }
+.navitem:active .pill-ico .icon { transform: scale(.94); }
+.navitem:active .nav-label { transform: scale(.97); }
+
 .navitem.active { color: var(--nav); font-weight: 800; }
+.navitem.active .pill-ico { background: var(--nav-bg); color: var(--nav); }
+
+/* a soft gold ripple where the finger touched */
+.navitem .tap-ripple {
+  position: absolute; width: 10px; height: 10px; border-radius: 50%;
+  background: currentColor; opacity: .3; pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  animation: nav-ripple .5s ease-out forwards;
+}
+@keyframes nav-ripple {
+  to { transform: translate(-50%, -50%) scale(9); opacity: 0; }
+}
+/* one-shot bounce on the item that just became active */
+.navitem.just-activated .pill-ico .icon { animation: nav-pop .42s cubic-bezier(.34,1.56,.64,1); }
+@keyframes nav-pop {
+  0% { transform: scale(.82); }
+  55% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navitem .pill-ico,
+  .navitem .pill-ico .icon,
+  .navitem .nav-label { transition: none; }
+  .navitem .tap-ripple,
+  .navitem.just-activated .pill-ico .icon { animation: none; }
+}
 .navitem.active .pill-ico { background: var(--nav-bg); color: var(--nav); }
 .navitem.active .icon { color: var(--nav); }
 

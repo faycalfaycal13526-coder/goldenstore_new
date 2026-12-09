@@ -390,16 +390,35 @@ async function ensureConsoleTables(db: any) {
  * a download button never answers 404. Deliberately built on the existing draft
  * mechanism: an older row that has no file keeps exactly the visibility it has
  * today — this change must never make something of his disappear. */
+const hiddenCache: { data: Set<string> | null; ts: number } = { data: null, ts: 0 };
+const orderCache: { data: Map<string, number> | null; ts: number } = { data: null, ts: 0 };
 async function hiddenSlugs(env: Env): Promise<Set<string>> {
+  // Measuring the catalogue (X-GS-Timing) showed this helper costing 1.2-1.4s on
+  // its own: it re-ran the console DDL/ALTERs in every new isolate (the module
+  // flag below is per-isolate, while D1 caches nothing). The read itself is 3s
+  // cached now — a draft that appears shows up within three seconds, which is
+  // the same promise the catalogue cache already makes.
   await ensureConsoleTables(env.DB);
+  const t = Date.now();
+  if (hiddenCache.data && t - hiddenCache.ts < PUBLIC_LIST_TTL_MS) return hiddenCache.data;
   const rows: any = await env.DB.prepare(
     "SELECT slug FROM app_publication WHERE status = 'draft' OR (status = 'scheduled' AND publish_at > ?)"
   ).bind(nowSec()).all().catch(() => ({ results: [] }));
-  return new Set<string>((rows.results || []).map((r: any) => String(r.slug)));
+  const set = new Set<string>((rows.results || []).map((r: any) => String(r.slug)));
+  hiddenCache.data = set; hiddenCache.ts = t;
+  return set;
 }
+/* 3s: long enough to collapse the 3-4 calls a single page makes, short enough
+ * that the console's «نشر»/«ترتيب» is visible immediately afterwards. */
+const PUBLIC_LIST_TTL_MS = 3000;
+function invalidatePublicLists() { hiddenCache.data = null; hiddenCache.ts = 0; orderCache.data = null; orderCache.ts = 0; }
 async function consoleOrder(env: Env): Promise<Map<string, number>> {
+  const t = Date.now();
+  if (orderCache.data && t - orderCache.ts < PUBLIC_LIST_TTL_MS) return orderCache.data;
   const rows: any = await env.DB.prepare('SELECT slug, position FROM app_order').all().catch(() => ({ results: [] }));
-  return new Map((rows.results || []).map((r: any) => [String(r.slug), Number(r.position) || 0]));
+  const map = new Map((rows.results || []).map((r: any) => [String(r.slug), Number(r.position) || 0]));
+  orderCache.data = map; orderCache.ts = t;
+  return map;
 }
 function applyConsoleOrder<T extends { slug: string }>(apps: T[], order: Map<string, number>): T[] {
   if (!order.size) return apps;
@@ -2040,6 +2059,7 @@ function appsCache(): any | null {
  *  console is visible on the site immediately instead of 30 seconds later. */
 async function purgeAppsCache(env: Env): Promise<void> {
   invalidateAppsCache();
+  try { invalidatePublicLists(); } catch { /* declared later in the module, but called at runtime */ }
   const cache = appsCache();
   if (!cache) return;
   // 1) Everything this isolate stored (exact keys, including query variants).

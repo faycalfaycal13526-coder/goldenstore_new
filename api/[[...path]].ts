@@ -2084,19 +2084,30 @@ app.get('/apps', async (c) => {
         const hitHeaders: Record<string, string> = {};
         hit.headers.forEach((v: string, k: string) => { hitHeaders[k] = v; });
         hitHeaders['X-GS-Cache'] = 'HIT';
+        hitHeaders['X-GS-Timing'] = 'cache';
         return c.body(hit.body, 200, hitHeaders);
       }
     } catch { /* a cache miss must never fail the request */ }
   }
 
+  /* Timing marks for the store's own diagnostic mode (`localStorage.gs_debug=1`
+     in the client). The phone reported 6-12s for a list; these four awaits are
+     the only places the time can be, and guessing which one is not acceptable. */
+  const marks: string[] = [];
+  const mark = (label: string, t0: number) => { marks.push(`${label}=${Date.now() - t0}`); };
   try {
+    let t0 = Date.now();
     const result = await listApps(c.env, { q, category, type, sort, starredOnly, limit, offset, developer });
+    mark('list', t0); t0 = Date.now();
     const hidden = await hiddenSlugs(c.env);
+    mark('hidden', t0); t0 = Date.now();
     const visible = result.apps.filter(a => !hidden.has(String(a.slug)));
     const ordered = sort === 'recent' ? applyConsoleOrder(visible, await consoleOrder(c.env)) : visible;
+    mark('order', t0); t0 = Date.now();
     // Ratings are read from star_votes, not from the stored counters, so a
     // deleted comment can never keep contributing to the average in the cards.
     const aggMap = await allVoteAggregates(c.env);
+    mark('votes', t0);
     const apps = ordered.map(a => {
       const stamp = a.updated_at || a.created_at;
       const out: any = { ...appPublic(a, false, c.env),
@@ -2117,6 +2128,7 @@ app.get('/apps', async (c) => {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': `public, max-age=${APPS_EDGE_TTL}, stale-while-revalidate=${APPS_STALE}`,
       Vary: 'Origin',
+      'X-GS-Timing': `miss ${marks.join(' ')}`,
     };
     if (cache && cacheKey) {
       try {

@@ -274,6 +274,7 @@ async function api(path, opts = {}) {
   /* Not every build ships CapacitorHttp. Without this the absolute base was
      computed and then thrown away, so the APK kept calling its own origin. */
   const requestPath = fullApiUrl(path);
+  const dbgT0 = performance.now();
   const ctrl = new AbortController();
   const timer = timeoutMs > 0 ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   let res;
@@ -296,6 +297,14 @@ async function api(path, opts = {}) {
     throw err;
   }
   if (timer) clearTimeout(timer);
+  /* Opt-in diagnostics: `localStorage.gs_debug='1'` in the phone's WebView (or a
+     desktop console) prints where a slow request spent its time. Off by default. */
+  try {
+    if (localStorage.getItem('gs_debug') === '1') {
+      console.log('[gs]', path, Math.round(performance.now() - dbgT0) + 'ms',
+        res.headers.get('X-GS-Cache') || '', res.headers.get('X-GS-Timing') || '');
+    }
+  } catch (e) {}
   let data = null;
   try { data = await res.json(); } catch {}
   if (!res.ok) {

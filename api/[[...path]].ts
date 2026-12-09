@@ -2117,17 +2117,23 @@ app.get('/apps', async (c) => {
   const mark = (label: string, t0: number) => { marks.push(`${label}=${Date.now() - t0}`); };
   try {
     let t0 = Date.now();
+    /* The three small lookups are independent of the catalogue query, so they
+       run WITH it instead of after it: measured on the live Worker they cost
+       1.2s + 0.18s + 0.17s one after another, which was most of a cold answer.
+       .catch() keeps a failure of one from failing the page. */
+    const ordP = sort === 'recent' ? consoleOrder(c.env).catch(() => null) : Promise.resolve(null);
+    const hiddenP = hiddenSlugs(c.env).catch(() => new Set<string>());
+    const votesP = allVoteAggregates(c.env).catch(() => null);
     const result = await listApps(c.env, { q, category, type, sort, starredOnly, limit, offset, developer });
-    mark('list', t0); t0 = Date.now();
-    const hidden = await hiddenSlugs(c.env);
-    mark('hidden', t0); t0 = Date.now();
+    mark('list', t0);
+    const hidden = await hiddenP;
+    const ord = await ordP;
     const visible = result.apps.filter(a => !hidden.has(String(a.slug)));
-    const ordered = sort === 'recent' ? applyConsoleOrder(visible, await consoleOrder(c.env)) : visible;
-    mark('order', t0); t0 = Date.now();
+    const ordered = ord ? applyConsoleOrder(visible, ord) : visible;
     // Ratings are read from star_votes, not from the stored counters, so a
     // deleted comment can never keep contributing to the average in the cards.
-    const aggMap = await allVoteAggregates(c.env);
-    mark('votes', t0);
+    const aggMap = await votesP;
+    mark('total', t0);
     const apps = ordered.map(a => {
       const stamp = a.updated_at || a.created_at;
       const out: any = { ...appPublic(a, false, c.env),

@@ -2105,7 +2105,22 @@ async function initAuth() {
       await withTimeout(window.GSSettings.ready(), SETTINGS_GRACE_MS);
     }
   } catch (e) {}
-  const allowGuest = !!(window.GSSettings && window.GSSettings.get('require_login', '1') === '0');
+  /* If the settings were still in flight when the grace ran out, we must NOT
+     assume the strictest case: doing so put the sign-in wall in front of a
+     visitor who is simply allowed to browse (require_login = '0'). Unknown
+     settings now mean «browse as a guest», and the moment the real values land
+     the gate is applied only if the owner really requires an account. */
+  const settingsKnown = !!(window.GSSettings && typeof window.GSSettings.all === 'function'
+    && Object.keys(window.GSSettings.all() || {}).length > 0);
+  const allowGuest = !settingsKnown
+    || !window.GSSettings || window.GSSettings.get('require_login', '1') === '0';
+  if (!settingsKnown && window.GSSettings && typeof window.GSSettings.ready === 'function') {
+    Promise.resolve(window.GSSettings.ready()).then(function () {
+      try {
+        if (!_user && window.GSSettings.get('require_login', '1') === '1') showAuthGate();
+      } catch (e) {}
+    }).catch(function () {});
+  }
 
   if (!window.GAuth || typeof window.GAuth.onAuthChange !== 'function') {
     if (allowGuest) { onAuthed(null); return; }

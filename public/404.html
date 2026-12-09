@@ -29,7 +29,13 @@
     css.id = 'gs-boot';
     css.textContent =
       (showBoot ? '' : '#gsBoot{display:none!important}')
+      /* Theme-aware, before AND after the visitor switches theme. A single fixed
+         colour with !important here used to win over the light palette: the text
+         turned dark while the background stayed black — the owner's «عند الضغط على
+         اللون الأبيض لا يتحول إلى أبيض». */
       + 'html,body{background:' + (light ? '#f4f5f7' : '#0d0d0f') + '!important}'
+      + 'html[data-theme="light"],html[data-theme="light"] body{background:#f4f5f7!important}'
+      + 'html[data-theme="dark"],html[data-theme="dark"] body{background:#0d0d0f!important}'
       + 'html{color-scheme:' + (light ? 'light' : 'dark') + '}'
       + '#gsBoot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;'
       + 'justify-content:center;gap:14px;background:' + (light ? '#f4f5f7' : '#0d0d0f') + ';z-index:5}'
@@ -117,7 +123,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=20261209w');
+              location.replace('/?v=20261209x');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -202,12 +208,12 @@
 })();
 </script>
 
-<script defer src="/js/icons.js?v=20261209w"></script>
-<script defer src="/js/store-settings.js?v=20261209w"></script>
-<script defer src="/js/content-i18n.js?v=20261209w"></script>
-<script defer src="/js/lang.js?v=20261209w"></script>
+<script defer src="/js/icons.js?v=20261209x"></script>
+<script defer src="/js/store-settings.js?v=20261209x"></script>
+<script defer src="/js/content-i18n.js?v=20261209x"></script>
+<script defer src="/js/lang.js?v=20261209x"></script>
   <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=20261209w"></script>
+<script defer src="/js/instant-nav.js?v=20261209x"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title>
@@ -215,10 +221,10 @@
 <link rel="icon" type="image/png" href="/images/logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=20261209w">
+<link rel="stylesheet" href="/css/play.css?v=20261209x">
 <link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin="use-credentials">
 <link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
-<link rel="preload" as="style" href="/css/play.css?v=20261209w" crossorigin="use-credentials">
+<link rel="preload" as="style" href="/css/play.css?v=20261209x" crossorigin="use-credentials">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -262,6 +268,6 @@
       </div>
     </div>
   </div>
-  <script defer src="/js/notification-hub.js?v=20261209w"></script>
+  <script defer src="/js/notification-hub.js?v=20261209x"></script>
 </body>
 </html>

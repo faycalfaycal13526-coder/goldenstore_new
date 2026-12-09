@@ -15,6 +15,12 @@ function currentTheme() {
 function applyTheme(theme) {
   const th = theme === 'light' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', th);
+  /* The inline first-paint script pins html/body with !important so no white
+     window exists before play.css arrives. That pin has to follow the switch too,
+     otherwise choosing «فاتح» repaints the TEXT light-theme-dark over a background
+     that stays black (owner's photo, 00:08). */
+  try { document.documentElement.style.background = th === 'light' ? '#f4f5f7' : '#0d0d0f'; } catch (e) {}
+  try { if (document.body) document.body.style.background = th === 'light' ? '#f4f5f7' : '#0d0d0f'; } catch (e) {}
   try { localStorage.setItem(THEME_KEY, th); } catch {}
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', th === 'light' ? '#ffffff' : '#0d0d0f');

@@ -43,7 +43,41 @@
       + 'background:' + (light ? '#c79a06' : '#f4c01f') + ';'
       + 'animation:gsBootSlide 1.1s ease-in-out infinite}'
       + '@keyframes gsBootSlide{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}';
+    /* The theme must be on <html> itself, not only inside the injected block:
+       the critical <style id="gsCritical"> in <head> keys the light background off
+       html[data-theme=light], so the very first painted pixel is right. */
+    document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
     document.head.appendChild(css);
+    /* Watchdog — owner's 20:43 photo: a completely white window in the APK.
+       A white screenshot can only happen before the CSS is parsed, so the colours
+       and the logo now live in the document itself (see gsCritical below) and are
+       re-applied here for the rest of the session, not only for the first paint.
+       If, after 1.6s, the page is still showing the skeleton — the case where the
+       WebView never got our scripts at all — a plain notice replaces it instead of
+       leaving an empty screen: never a white page, always something readable. */
+    document.addEventListener('DOMContentLoaded', function () {
+      setTimeout(function () {
+        try {
+          if (!document.body) return;
+          document.body.style.background = light ? '#f4f5f7' : '#0d0d0f';
+          var root = document.getElementById('root');
+          if (!root) return;
+          var real = root.querySelector('.grid-card, .approw, .applist, .applist a, .d-section, .gs-cat-grid, .empty, .state-empty');
+          if (real) return;
+          if (!root.querySelector('.sk, .sk-card, .sk-static')) return;
+          root.innerHTML = '';
+          var box = document.createElement('div');
+          box.setAttribute('dir', 'rtl');
+          box.style.cssText = 'padding:64px 24px;text-align:center;font:600 16px/1.9 system-ui,sans-serif;color:'
+            + (light ? '#333' : '#ddd');
+          box.innerHTML = '<div style="font-size:44px;margin-bottom:10px">\u26A0\uFE0F</div>'
+            + '<div>\u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u062a\u062c\u0631</div>'
+            + '<div style="opacity:.7;font-size:14px;margin-top:6px">\u062a\u062d\u0642\u0651\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u062b\u0645 \u0623\u0639\u062f \u0641\u062a\u062d \u0627\u0644\u062a\u0637\u0628\u064a\u0642</div>'
+            + '<div style="margin-top:18px"><a href="/" style="color:#c79a06;font-weight:800">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a></div>';
+          root.appendChild(box);
+        } catch (e) {}
+      }, 1600);
+    });
     // any real content removes it
     var kill = function () {
       var el = document.getElementById('gsBoot');
@@ -64,7 +98,7 @@
 </script>
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=20261209p"></script>
+<script defer src="/js/instant-nav.js?v=20261209q"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title>موصى به لك — Golden Store</title>
@@ -73,7 +107,7 @@
 <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=20261209p">
+<link rel="stylesheet" href="/css/play.css?v=20261209q">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -108,13 +142,13 @@
 
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-  <script defer src="/js/icons.js?v=20261209p"></script>
-  <script defer src="/js/store-settings.js?v=20261209p"></script>
-  <script defer src="/js/content-i18n.js?v=20261209p"></script>
-  <script defer src="/js/lang.js?v=20261209p"></script>
-  <script defer src="/js/firebase-auth.js?v=20261209p"></script>
-  <script defer src="/js/store.js?v=20261209p"></script>
-  <script defer src="/js/more.js?v=20261209p"></script>
-  <script defer src="/js/notification-hub.js?v=20261209p"></script>
+  <script defer src="/js/icons.js?v=20261209q"></script>
+  <script defer src="/js/store-settings.js?v=20261209q"></script>
+  <script defer src="/js/content-i18n.js?v=20261209q"></script>
+  <script defer src="/js/lang.js?v=20261209q"></script>
+  <script defer src="/js/firebase-auth.js?v=20261209q"></script>
+  <script defer src="/js/store.js?v=20261209q"></script>
+  <script defer src="/js/more.js?v=20261209q"></script>
+  <script defer src="/js/notification-hub.js?v=20261209q"></script>
 </body>
 </html>

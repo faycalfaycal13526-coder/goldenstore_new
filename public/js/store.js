@@ -264,6 +264,32 @@ async function apiNativeCap(path, opts, timeoutMs) {
   }
   return data;
 }
+/* True while the page has nothing meaningful on screen yet. */
+function looksBlank() {
+  try {
+    const root = document.getElementById('root');
+    if (!root) return true;
+    if (root.querySelector('.grid-card, .approw, .applist a, .d-section, .gs-cat-grid, .empty, .state-empty, .detail, .d-hero')) return false;
+    return root.querySelectorAll('.sk, .sk-card, .sk-static').length > 0 || root.children.length === 0;
+  } catch (e) { return false; }
+}
+function showHomeGuard() {
+  try {
+    if (!looksBlank()) return;
+    if (document.getElementById('gsNetGuard')) return;
+    const light = document.documentElement.getAttribute('data-theme') === 'light';
+    const box = document.createElement('div');
+    box.id = 'gsNetGuard';
+    box.setAttribute('dir', 'rtl');
+    box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:60;padding:14px 16px 22px;text-align:center;'
+      + 'font:700 15px/1.7 system-ui,sans-serif;color:' + (light ? '#111' : '#fff') + ';'
+      + 'background:' + (light ? '#fff' : '#1b1b1f') + ';border-top:1px solid rgba(128,128,128,.25)';
+    box.innerHTML = '<div>\u062a\u0639\u0630\u0651\u0631 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0628\u0627\u0644\u0645\u062a\u062c\u0631</div>'
+      + '<a href="/" style="display:inline-block;margin-top:8px;padding:10px 22px;border-radius:999px;'
+      + 'background:#f4c01f;color:#1a1500;text-decoration:none;font-weight:800">\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629</a>';
+    document.body.appendChild(box);
+  } catch (e) {}
+}
 async function api(path, opts = {}) {
   const timeoutMs = typeof opts.timeoutMs === 'number' ? opts.timeoutMs : 15000;
   try {
@@ -276,7 +302,18 @@ async function api(path, opts = {}) {
   const requestPath = fullApiUrl(path);
   const dbgT0 = performance.now();
   const ctrl = new AbortController();
+  /* Deep-link guard: when the Worker is unreachable (its *.workers.dev address is
+     blocked by some networks/DNS filters), a native or in-app deep link such as
+     /app?slug=… used to render NOTHING — an empty white page with no way out,
+     which is exactly what the owner photographed at 20:43. A quiet home shortcut
+     is drawn to <body> (outside #root) and removed by the first successful
+     answer, so a working page never shows it. */
+  let guardTimer = null;
+  if (looksBlank()) {
+    guardTimer = setTimeout(showHomeGuard, 4000);
+  }
   const timer = timeoutMs > 0 ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  const clearGuard = () => { if (guardTimer) { clearTimeout(guardTimer); guardTimer = null; } };
   let res;
   try {
     res = await fetch(requestPath, {
@@ -294,9 +331,11 @@ async function api(path, opts = {}) {
     if (timer) clearTimeout(timer);
     const err = new Error(e && e.name === 'AbortError' ? 'timeout' : (e && e.message) || 'network_error');
     err.status = 0;
+    // the network itself failed: leave the guard to do its job
     throw err;
   }
   if (timer) clearTimeout(timer);
+  clearGuard();
   /* Opt-in diagnostics: `localStorage.gs_debug='1'` in the phone's WebView (or a
      desktop console) prints where a slow request spent its time. Off by default. */
   try {

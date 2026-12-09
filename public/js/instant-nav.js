@@ -115,8 +115,30 @@
     }, 900);
   }
 
+  /* Last line of defence against the empty white page: if the store's own scripts
+     never ran (the WebView got the HTML but not /js/*), any skeleton left in #root
+     is replaced by a readable retry notice instead of a blank screen. */
+  function rescueIfScriptsDidNotRun() {
+    setTimeout(function () {
+      try {
+        if (window.Store) return;
+        var root = document.getElementById('root');
+        if (!root) return;
+        var light = document.documentElement.getAttribute('data-theme') === 'light';
+        root.innerHTML = '<div dir="rtl" style="padding:70px 24px;text-align:center;'
+          + 'font:600 16px/1.9 system-ui,sans-serif;color:' + (light ? '#333' : '#ddd') + '">'
+          + '<div style="font-size:44px;margin-bottom:10px">\u26A0\uFE0F</div>'
+          + '<div>\u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u062a\u062c\u0631</div>'
+          + '<div style="opacity:.7;font-size:14px;margin-top:6px">\u062a\u062d\u0642\u0651\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u062b\u0645 \u0623\u0639\u062f \u0641\u062a\u062d \u0627\u0644\u062a\u0637\u0628\u064a\u0642</div>'
+          + '<div style="margin-top:18px"><a href="/" style="color:#c79a06;font-weight:800">'
+          + '\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a></div></div>';
+      } catch (e) {}
+    }, 2500);
+  }
+
   function start() {
     schedule();
+    rescueIfScriptsDidNotRun();
     warmOnIntent();
     paintFromMemoIfSlow();
   }

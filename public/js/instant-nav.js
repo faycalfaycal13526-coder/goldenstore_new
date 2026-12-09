@@ -24,6 +24,7 @@
   var MAIN = [
     { path: '/', cdn: true },
     { path: '/apps', cdn: true },
+    { path: '/games', cdn: true },
     { path: '/articles', cdn: true },
     { path: '/account?tab=downloads', cdn: false },
   ];

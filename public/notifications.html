@@ -12,10 +12,24 @@
 (function () {
   try {
     var light = localStorage.getItem('gs_theme') === 'light';
+    /* Owner (photo of the app, 20:34): «احذف هذه الصفحة عند التنقل بين الصفحات
+       واتركها فقط عند الدخول إلى المتجر» — the logo screen belongs to the cold
+       start, not to a tab switch. This script is the FIRST thing in <head>, so
+       the decision is made before the body is painted and the cover never
+       flashes on an internal navigation. sessionStorage survives every link
+       inside the WebView but is emptied when the app is closed: exactly the
+       line the owner drew. The static skeleton in #root still paints at once,
+       so nothing turns white — the store simply appears straight away. */
+    var showBoot = true;
+    try {
+      if (sessionStorage.getItem('gs_boot_once')) showBoot = false;
+      else sessionStorage.setItem('gs_boot_once', '1');
+    } catch (e) { showBoot = true; }
     var css = document.createElement('style');
     css.id = 'gs-boot';
     css.textContent =
-      'html,body{background:' + (light ? '#f4f5f7' : '#0d0d0f') + '!important}'
+      (showBoot ? '' : '#gsBoot{display:none!important}')
+      + 'html,body{background:' + (light ? '#f4f5f7' : '#0d0d0f') + '!important}'
       + 'html{color-scheme:' + (light ? 'light' : 'dark') + '}'
       + '#gsBoot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;'
       + 'justify-content:center;gap:14px;background:' + (light ? '#f4f5f7' : '#0d0d0f') + ';z-index:5}'
@@ -50,7 +64,7 @@
 </script>
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=20261209o"></script>
+<script defer src="/js/instant-nav.js?v=20261209p"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title>الإشعارات — Golden Store</title>
@@ -60,7 +74,7 @@
 <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=20261209o">
+<link rel="stylesheet" href="/css/play.css?v=20261209p">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -95,13 +109,13 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script defer src="/js/icons.js?v=20261209o"></script>
-  <script defer src="/js/store-settings.js?v=20261209o"></script>
-  <script defer src="/js/content-i18n.js?v=20261209o"></script>
-  <script defer src="/js/lang.js?v=20261209o"></script>
-  <script defer src="/js/firebase-auth.js?v=20261209o"></script>
-  <script defer src="/js/store.js?v=20261209o"></script>
-  <script defer src="/js/notifications-page.js?v=20261209o"></script>
-  <script defer src="/js/notification-hub.js?v=20261209o"></script>
+  <script defer src="/js/icons.js?v=20261209p"></script>
+  <script defer src="/js/store-settings.js?v=20261209p"></script>
+  <script defer src="/js/content-i18n.js?v=20261209p"></script>
+  <script defer src="/js/lang.js?v=20261209p"></script>
+  <script defer src="/js/firebase-auth.js?v=20261209p"></script>
+  <script defer src="/js/store.js?v=20261209p"></script>
+  <script defer src="/js/notifications-page.js?v=20261209p"></script>
+  <script defer src="/js/notification-hub.js?v=20261209p"></script>
 </body>
 </html>

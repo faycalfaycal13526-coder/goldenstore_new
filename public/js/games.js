@@ -2,6 +2,10 @@
 (function () {
   const S = window.Store;
   const { el, ico, api, getQuery, t } = S;
+  /* Cached-list wrapper (see store.js): a list already on the phone is painted
+     before the network is touched. Falls back to a plain fetch if this build of
+     store.js is older than this file. */
+  const apiList = typeof S.apiList === 'function' ? S.apiList : S.api;
   const root = document.getElementById('root');
 
   S.bottomNav('games');
@@ -78,6 +82,11 @@
       return `/api/apps?${base ? base + '&' : ''}${params}`;
     }
 
+    /* «الألعاب» was the worst page in the APK: the source of these screenshots.
+       `content` stayed long and empty, so the whole screen was one huge grey
+       block, and the tab bar disappeared while it loaded. The skeleton is now
+       capped to something that looks like a real page, and the tab bar is never
+       removed. */
     async function renderContent() {
       content.innerHTML = '';
       content.append((topTab === 'categories' || topTab === 'new') ? S.skeletonList() : S.skeletonHome());
@@ -93,17 +102,11 @@
       }
     }
 
-    async function renderForYou() {
-      const [recent, popular, top] = await Promise.all([
-        api(q('sort=recent&limit=60')).catch(() => ({ apps: [] })),
-        api(q('sort=popular&limit=30')).catch(() => ({ apps: [] })),
-        api(q('sort=rating&limit=30')).catch(() => ({ apps: [] })),
-      ]);
-      content.innerHTML = '';
-
-      const recentApps = filt(recent.apps);
-      const popularApps = filt(popular.apps);
-      const topApps = filt(top.apps);
+    /* One draw routine, so the cached copy and the fresh copy look identical. */
+    function paintForYou(list) {
+      const recentApps = filt(list.recent && list.recent.apps);
+      const popularApps = filt(list.popular && list.popular.apps);
+      const topApps = filt(list.top && list.top.apps);
 
       // Build a single deduplicated pool of ALL games
       const seenAll = new Set();
@@ -141,8 +144,34 @@
       if (others.length) content.append(toggleSection('', others));
     }
 
+    async function renderForYou() {
+      const KEYS = [q('sort=recent&limit=60'), q('sort=popular&limit=30'), q('sort=rating&limit=30')];
+      // 1) whatever this phone already knows — drawn now, in this same frame
+      let painted = false;
+      if (topTab === 'foryou' && S.readListCacheAt) {
+        try {
+          const a = S.readListCacheAt(KEYS[0]); const b = S.readListCacheAt(KEYS[1]); const c = S.readListCacheAt(KEYS[2]);
+          if (a && a.apps && a.apps.length) {
+            content.innerHTML = '';
+            paintForYou({ recent: a, popular: b, top: c });
+            painted = true;
+          }
+        } catch (e) { /* nothing cached yet */ }
+      }
+      // 2) the real answer
+      const [recent, popular, top] = await Promise.all([
+        apiList(KEYS[0]).catch(() => ({ apps: [] })),
+        apiList(KEYS[1]).catch(() => ({ apps: [] })),
+        apiList(KEYS[2]).catch(() => ({ apps: [] })),
+      ]);
+      if (topTab !== 'foryou') return;                       // the user switched tab meanwhile
+      if (painted && !(recent.apps || []).length) return;    // network failed: the cached page stays
+      content.innerHTML = '';
+      paintForYou({ recent, popular, top });
+    }
+
     async function renderTop() {
-      const res = await api(q('sort=popular&limit=60'));
+      const res = await apiList(q('sort=popular&limit=60'));
       const apps = filt(res.apps).slice(0, 50);
       content.innerHTML = '';
       if (!apps.length) { content.append(S.emptyState(t('لا توجد ألعاب بعد'), null, 'gamepad')); return; }
@@ -150,7 +179,7 @@
     }
 
     async function renderTopRated() {
-      const res = await api(q('sort=rating&limit=60'));
+      const res = await apiList(q('sort=rating&limit=60'));
       const apps = filt(res.apps).filter((a) => S.ratingCountOf(a) > 0).slice(0, 50);
       content.innerHTML = '';
       if (!apps.length) { content.append(S.emptyState(t('لا توجد ألعاب مقيّمة بعد'), t('قيّم الألعاب لتظهر هنا الأعلى تقييماً.'), 'gamepad')); return; }
@@ -161,7 +190,7 @@
     // يعرض أحدث الألعاب + those whose updated_at is newer than created_at،
     // مع شريط «وصل حديثاً / تم تحديثه» ورابط عرض المزيد الخاص بالألعاب.
     async function renderNewUpdated() {
-      const res = await api(q('sort=recent&limit=60'));
+      const res = await apiList(q('sort=recent&limit=60'));
       const apps = filt(res.apps).slice(0, 24);
       content.innerHTML = '';
       if (!apps.length) {

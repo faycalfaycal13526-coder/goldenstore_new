@@ -101,17 +101,11 @@
       return `/api/apps?${base ? base + '&' : ''}${params}`;
     }
 
-    async function renderForYou() {
-      const [recent, popular, top] = await Promise.all([
-        apiList(q('sort=recent&limit=60')).catch(() => ({ apps: [] })),
-        apiList(q('sort=popular&limit=30')).catch(() => ({ apps: [] })),
-        apiList(q('sort=rating&limit=30')).catch(() => ({ apps: [] })),
-      ]);
-      content.innerHTML = '';
-
-      const recentApps = filt(recent.apps);
-      const popularApps = filt(popular.apps);
-      const topApps = filt(top.apps);
+    /* One draw routine, so the cached copy and the fresh copy look identical. */
+    function paintForYou(list) {
+      const recentApps = filt(list.recent && list.recent.apps);
+      const popularApps = filt(list.popular && list.popular.apps);
+      const topApps = filt(list.top && list.top.apps);
 
       // Build a single deduplicated pool of ALL apps
       const seenAll = new Set();
@@ -150,6 +144,34 @@
       const inRecommended = allApps.filter((a) => usedSlugs.has(a.slug));
       const others = [...inRecommended, ...leftover];
       if (others.length) content.append(toggleSection('', others));
+    }
+
+    /* «التطبيقات» never showed a picture of the store until the network answered.
+       The list this phone already has is now drawn in the same frame as the tap
+       (owner's screenshots: a long grey skeleton, no header, for seconds), and
+       the fresh copy replaces it underneath when it lands. */
+    async function renderForYou() {
+      const KEYS = [q('sort=recent&limit=60'), q('sort=popular&limit=30'), q('sort=rating&limit=30')];
+      let painted = false;
+      if (topTab === 'foryou' && typeof S.readListCacheAt === 'function') {
+        try {
+          const a = S.readListCacheAt(KEYS[0]); const b = S.readListCacheAt(KEYS[1]); const c = S.readListCacheAt(KEYS[2]);
+          if (a && a.apps && a.apps.length) {
+            content.innerHTML = '';
+            paintForYou({ recent: a, popular: b, top: c });
+            painted = true;
+          }
+        } catch (e) { /* nothing stored yet */ }
+      }
+      const [recent, popular, top] = await Promise.all([
+        apiList(KEYS[0]).catch(() => ({ apps: [] })),
+        apiList(KEYS[1]).catch(() => ({ apps: [] })),
+        apiList(KEYS[2]).catch(() => ({ apps: [] })),
+      ]);
+      if (topTab !== 'foryou') return;                       // the user switched tab meanwhile
+      if (painted && !(recent.apps || []).length) return;    // network failed: keep the cached page
+      content.innerHTML = '';
+      paintForYou({ recent, popular, top });
     }
 
     async function renderTop() {

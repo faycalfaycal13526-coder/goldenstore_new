@@ -161,19 +161,46 @@ function writeListCache(key, data) {
     localStorage.setItem(LIST_CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), apps: slim }));
   } catch (e) { /* quota or private mode */ }
 }
-// Keeps a list usable while the fresh copy loads, and survives a dead link.
+/* ── Instant paint for a list page ───────────────────────────────────────────
+ * Owner (screenshots, 20:03/20:04): tapping «الألعاب» / «التطبيقات» showed a big
+ * grey skeleton with NO header at all, and it sat there for seconds. Two things
+ * were wrong:
+ *   · the whole page body was cleared and replaced by the skeleton, so the tab
+ *     bar and the search bar vanished — it looked like a broken, empty screen;
+ *   · nothing on the phone was painted until /api/apps answered, even though the
+ *     previous answer was already stored in localStorage.
+ *
+ * The page that is already known is now drawn in the same frame as the tap (no
+ * network), and the fresh copy replaces it when it arrives — usually without the
+ * user ever seeing a skeleton at all.
+ */
+function readListCacheAt(key) { return readListCache(key); }
+
+/* Keeps a list usable while the fresh copy loads, and survives a dead link.
+ * Concurrent calls for the same path share ONE request: the Games page asks for
+ * «recent 60» twice on first visit (For-you + New), and the old code sent two. */
+const listInflight = new Map();
 async function apiList(path, opts = {}) {
   const cacheKey = opts.cacheKey || path;
-  try {
-    const data = await api(path, opts);
-    writeListCache(cacheKey, data);
-    return data;
-  } catch (err) {
-    const cached = readListCache(cacheKey);
-    if (!cached) throw err;
-    console.warn('[store] الشبكة تعثّرت — نعرض القائمة المحفوظة:', (err && err.message) || err);
-    return { ...cached, stale: true };
+  const isPlainGet = !opts.method || String(opts.method).toUpperCase() === 'GET';
+  if (isPlainGet && listInflight.has(cacheKey)) return listInflight.get(cacheKey);
+  const run = (async () => {
+    try {
+      const data = await api(path, opts);
+      writeListCache(cacheKey, data);
+      return data;
+    } catch (err) {
+      const cached = readListCache(cacheKey);
+      if (!cached) throw err;
+      console.warn('[store] الشبكة تعثّرت — نعرض القائمة المحفوظة:', (err && err.message) || err);
+      return { ...cached, stale: true };
+    }
+  })();
+  if (isPlainGet) {
+    listInflight.set(cacheKey, run);
+    run.then(() => setTimeout(() => listInflight.delete(cacheKey), 0), () => listInflight.delete(cacheKey));
   }
+  return run;
 }
 async function apiNativeCap(path, opts, timeoutMs) {
   const capHttp = window.Capacitor.Plugins.CapacitorHttp;
@@ -858,7 +885,10 @@ function skeletonDetail() {
 }
 function skeletonList() {
   const wrap = el('div', { class: 'sk-list-section' });
-  for (let i = 0; i < 6; i++) {
+  /* A short page title bar first: without it the skeleton started straight with
+     rows and the screen looked like an unfinished, empty layout. */
+  wrap.append(skEl('38%', '20px', 'sk-title'));
+  for (let i = 0; i < 5; i++) {
     const r = el('div', { class: 'sk-row' });
     r.append(skEl('48px', '48px', 'sk-circle'));
     const info = el('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '6px' } });
@@ -3580,7 +3610,7 @@ function onActiveDownloadsChange(fn) {
 })();
 
 window.Store = {
-  STORE, api, apiList, authedApi, el, ico, t,
+  STORE, api, apiList, readListCacheAt, authedApi, el, ico, t,
   formatBytes, formatCount, formatNum, formatDate, ratingOf, ratingValue, ratingCountOf, getQuery, toast,
   publicOrigin,
   publicSiteOrigin,

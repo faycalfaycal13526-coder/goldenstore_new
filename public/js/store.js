@@ -151,7 +151,17 @@ function readListCache(key) {
 function writeListCache(key, data) {
   try {
     const apps = Array.isArray(data) ? data : (data && data.apps);
-    if (!Array.isArray(apps) || !apps.length) return;
+    if (!Array.isArray(apps)) return;
+    /* An EMPTY answer is stored too. «التطبيقات» has no items in the catalogue,
+       so it had nothing to paint: every tap on that tab showed the grey skeleton
+       again and only then said «لا توجد تطبيقات بعد» — seconds later. Knowing the
+       answer was empty is as useful as knowing the list. */
+    if (!apps.length) {
+      if (data && Number(data.total) === 0) {
+        localStorage.setItem(LIST_CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), apps: [], total: 0 }));
+      }
+      return;
+    }
     const slim = apps.slice(0, 60).map((a) => ({
       id: a.id, slug: a.slug, name: a.name, developer: a.developer, category: a.category,
       type: a.type, name_lower: a.name_lower, version_name: a.version_name,
@@ -175,6 +185,22 @@ function writeListCache(key, data) {
  * user ever seeing a skeleton at all.
  */
 function readListCacheAt(key) { return readListCache(key); }
+
+/* The full stored answer, INCLUDING an empty one (see writeListCache). Used by
+   the list pages for their first frame; apiList() below keeps the stricter
+   «only a real list may rescue a failed request» rule. */
+const LIST_CACHE_MAX_AGE = 15 * 60 * 1000;
+function readCachedList(key) {
+  try {
+    const raw = localStorage.getItem(LIST_CACHE_PREFIX + key);
+    if (!raw) return null;
+    const box = JSON.parse(raw);
+    if (!box || !Array.isArray(box.apps)) return null;
+    if (Date.now() - (Number(box.at) || 0) > LIST_CACHE_MAX_AGE) return null;
+    if (!box.apps.length && Number(box.total) !== 0) return null;
+    return box;
+  } catch (e) { return null; }
+}
 
 /* Keeps a list usable while the fresh copy loads, and survives a dead link.
  * Concurrent calls for the same path share ONE request: the Games page asks for
@@ -3610,7 +3636,7 @@ function onActiveDownloadsChange(fn) {
 })();
 
 window.Store = {
-  STORE, api, apiList, readListCacheAt, authedApi, el, ico, t,
+  STORE, api, apiList, readListCacheAt, readCachedList, authedApi, el, ico, t,
   formatBytes, formatCount, formatNum, formatDate, ratingOf, ratingValue, ratingCountOf, getQuery, toast,
   publicOrigin,
   publicSiteOrigin,

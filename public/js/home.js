@@ -153,10 +153,11 @@
     async function renderForYou() {
       const KEYS = [q('sort=recent&limit=60'), q('sort=popular&limit=30'), q('sort=rating&limit=30')];
       let painted = false;
-      if (topTab === 'foryou' && typeof S.readListCacheAt === 'function') {
+      const warm = S.readCachedList || S.readListCacheAt;
+      if (topTab === 'foryou' && typeof warm === 'function') {
         try {
-          const a = S.readListCacheAt(KEYS[0]); const b = S.readListCacheAt(KEYS[1]); const c = S.readListCacheAt(KEYS[2]);
-          if (a && a.apps && a.apps.length) {
+          const a = warm(KEYS[0]); const b = warm(KEYS[1]); const c = warm(KEYS[2]);
+          if (a && a.apps) {
             content.innerHTML = '';
             paintForYou({ recent: a, popular: b, top: c });
             painted = true;

@@ -93,26 +93,50 @@
     }, { passive: true });
   }
 
-  /* Painting from the memo: on a BACK/forward navigation the browser may reuse
-     its own bfcache; when it does not, this shows the stored document body at
-     once instead of leaving a blank screen until the network answers. */
+  /* Painting from the memo — owner's 21:01 photo.
+   -------------------------------------------------------------------------
+   A tap first painted the real page, and a second later it collapsed back to a
+   grey skeleton and stayed there. That was this function: the memo holds the
+   HTML of a page whose scripts had not filled its #root yet, so it re-created a
+   skeleton INSIDE #root after the page had already drawn its content. A memo may
+   only ever be used as a FILLER (never a replacement), and only while the page
+   has nothing of its own on screen — never once real content exists. */
+  function realContentOnScreen() {
+    return !!document.querySelector(
+      '#root .grid-card, #root .approw, #root .applist a, #root .d-section, #root .gs-cat-grid, ' +
+      '#root .empty, #root .state-empty, #root .d-hero, #root .detail, #root .settings, #root .tabs'
+    );
+  }
   function paintFromMemoIfSlow() {
     var memo = readMemo(location.pathname + location.search);
     if (!memo) return;
-    var root = document.getElementById('root');
-    if (!root) return;
-    // only if the skeleton is still what is on screen
-    setTimeout(function () {
-      if (!document.getElementById('root')) return;
-      if (document.querySelector('.grid-card, .approw, .applist, .d-section')) return;
-      var current = document.getElementById('root');
-      if (!current || current.children.length === 0) return;
+    var timer = setInterval(function () {
+      var root = document.getElementById('root');
+      if (!root || realContentOnScreen()) { clearInterval(timer); return; }
+      // only a page that has drawn NOTHING of its own may be filled from a memo
+      if (root.children.length > 0 && !root.querySelector('.sk, .sk-card, .sk-static')) { clearInterval(timer); return; }
       try {
         var doc = new DOMParser().parseFromString(memo, 'text/html');
         var fresh = doc.getElementById('root');
-        if (fresh && fresh.children.length) current.innerHTML = fresh.innerHTML;
-      } catch (e) {}
-    }, 900);
+        if (!fresh || !fresh.children.length) { clearInterval(timer); return; }
+        // a memo that is itself a skeleton is worthless: it would replace one grey
+        // wall with another (and used to hide the real page behind it)
+        if (!fresh.querySelector('.grid-card, .approw, .applist a, .d-section, .gs-cat-grid, .empty, .state-empty, .d-hero')) {
+          clearInterval(timer); return;
+        }
+        root.innerHTML = fresh.innerHTML;
+        clearInterval(timer);
+      } catch (e) { clearInterval(timer); }
+    }, 1200);
+    setTimeout(function () { clearInterval(timer); }, 6000);
+  }
+
+  /* Save a memo only when the document really contains the finished page: a page
+     captured before its data arrived is what produced the grey collapse above. */
+  function saveMemoFromDocument() {
+    try {
+      if (realContentOnScreen()) saveMemo(location.pathname + location.search, document.documentElement.outerHTML);
+    } catch (e) {}
   }
 
   /* Last line of defence against the empty white page: if the store's own scripts

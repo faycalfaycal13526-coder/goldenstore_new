@@ -2077,8 +2077,28 @@ function withTimeout(promise, ms) {
   });
 }
 
+/* Owner: «حل مشكل البطئ عند التنقل بين الصفحات». Every tab switch used to wait
+   for the network before drawing anything: the page rendered only after
+   /api/settings answered AND Firebase reported the session — one or two round
+   trips of pure waiting on a mobile network.
+
+   A returning visitor already knows who they are: the store caches the account
+   (CACHE_KEY) on every successful auth. That cached identity is now good enough
+   for a FIRST render, so the page paints immediately; initAuth() still runs
+   right after and corrects it if the session changed. */
+const INSTANT_RENDER_KEY = 'gs_instant_render';
+function cacheAllowsInstantRender() {
+  try { return localStorage.getItem(INSTANT_RENDER_KEY) !== '0'; } catch (e) { return true; }
+}
+
 async function initAuth() {
   if (isLocalhost() && getQuery('devskip') === '1') { onAuthed(devUser()); return; }
+  // Paint with the cached account straight away (no network), then verify.
+  const known = cacheAllowsInstantRender() ? cachedUser() : null;
+  if (known && known.uid) {
+    onAuthed(known);
+    hideAuthGate();
+  }
   // Settings are loaded once for every page; wait so require_login is honoured.
   try {
     if (window.GSSettings && typeof window.GSSettings.ready === 'function') {

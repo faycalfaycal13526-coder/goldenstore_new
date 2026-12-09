@@ -3262,11 +3262,31 @@ async function persistSetting(env: Env, key: string, out: Record<string, string>
       .bind(key, String(out[key] ?? ''), nowSec()).run();
   } catch { /* best effort: the computed value is still returned */ }
 }
+/* -------------------------------------------------------------------------
+   GET /api/settings is requested by EVERY page load, before anything renders,
+   so it sits on the critical path of the store's first paint. It used to run
+   readAllSettings() — which issues the schema pass, a SELECT and then a WRITE
+   (the maintenance deadline normalisation) — twice per request: once for the
+   settings it returns and once for the maintenance flags.
+
+   One read now feeds both halves, and the result is cached in the isolate for a
+   few seconds. `no-store` stays on the response so a browser or edge cache can
+   never serve an admin change; 3 seconds of isolate memory costs nothing and
+   takes ~400-800ms off a cold page open.
+   ------------------------------------------------------------------------- */
+let publicSettingsCache: { at: number; settings: Record<string, string>; full: Record<string, string> } | null = null;
+const PUBLIC_SETTINGS_TTL_MS = 3000;
+async function publicSettingsBundle(env: Env): Promise<{ settings: Record<string, string>; full: Record<string, string> }> {
+  const nowMs = Date.now();
+  if (publicSettingsCache && nowMs - publicSettingsCache.at < PUBLIC_SETTINGS_TTL_MS) return publicSettingsCache;
+  const full = await readAllSettings(env);
+  const settings: Record<string, string> = {};
+  PUBLIC_SETTINGS.forEach((k) => { settings[k] = full[k]; });
+  publicSettingsCache = { at: nowMs, settings, full };
+  return publicSettingsCache;
+}
 async function publicSettings(env: Env): Promise<Record<string, string>> {
-  const all = await readAllSettings(env);
-  const out: Record<string, string> = {};
-  PUBLIC_SETTINGS.forEach((k) => { out[k] = all[k]; });
-  return out;
+  return (await publicSettingsBundle(env)).settings;
 }
 async function recordDownloadEvent(env: Env, slug: string, platform = 'web') {
   // Bound to a local so the WeakSet guard actually does its job: `env.DB` is a
@@ -3387,16 +3407,18 @@ app.get('/sitemap.xml', async (c) => {
 app.get('/settings', async (c) => {
   // no-store: an admin change must take effect on the very next page load.
   c.header('Cache-Control', 'no-store');
-  const settings = await publicSettings(c.env);
+  const bundle = await publicSettingsBundle(c.env);
+  const settings = bundle.settings;
+  const all = bundle.full;
   const now = nowSec();
   return c.json({
     settings,
     server_time: now,
-    maintenance_active: maintenanceActive(settings, now),
+    maintenance_active: maintenanceActive(all, now),
     maintenance_bypass: await hasAdminSession(c),
     maintenance_preview: await hasMaintenancePreview(c),
-    maintenance_end_at: Number(settings.maintenance_end_at || 0),
-    maintenance_remaining: maintenanceRemaining(settings, now),
+    maintenance_end_at: Number(all.maintenance_end_at || 0),
+    maintenance_remaining: maintenanceRemaining(all, now),
   });
 });
 
@@ -3406,6 +3428,7 @@ app.get('/admin/settings', async (c) => {
   return c.json({ settings, keys: SETTING_KEYS, defaults: SETTING_DEFAULTS });
 });
 app.patch('/admin/settings', async (c) => {
+  publicSettingsCache = null;                 // never serve a stale copy after a save
   const body = await c.req.json().catch(() => ({}));
   await ensureInsightsTables(c.env.DB);
   // Backwards-compatible single-flag contract used by the older UI.

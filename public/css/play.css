@@ -1151,6 +1151,16 @@ html[data-theme="light"] .dlm-empty-ico .icon { color: #000; }
 .sk-sim-card { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
 /* Static first-paint chrome (topbar/tabs) */
 .sk-static { padding: 10px 16px 24px; }
+/* Light theme: the first-paint skeleton was almost the same shade as the page
+   background (#f4f5f7 bg vs #eceef2 blocks), so a real 1.5-4s load looked like
+   an empty white screen. One step darker makes the placeholder read as "loading"
+   instead of "blank". */
+:root[data-theme="light"] .sk,
+:root[data-theme="light"] .sk-card,
+:root[data-theme="light"] .skeleton {
+  background: linear-gradient(90deg, #dfe2e9 25%, #eaedf3 37%, #dfe2e9 63%);
+  background-size: 400% 100%;
+}
 .sk-topbar { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
 .sk-brand { width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0; }
 .sk-spacer { flex: 1; }

@@ -2059,11 +2059,32 @@ function hideAuthGate() {
  * commenting and liking still do, exactly as before.
  */
 const AUTH_GRACE_MS = 2000;
+/* Owner: «عند الدخول الى التطبيق تظهر صفحة بيضاء فقط». Settings gate the first
+   render (they decide whether a guest may browse), but the request used to be
+   awaited with no upper bound: on a slow mobile network it held the page on its
+   skeleton — or on nothing at all — for as long as /api/settings took.
+   It now gets SETTINGS_GRACE_MS; if it has not answered by then the page renders
+   with the last known values (or the defaults) and the answer is applied when it
+   arrives. A slow network costs a moment of polish, never a white screen. */
+const SETTINGS_GRACE_MS = 1200;
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    const t = setTimeout(() => finish(null), ms);
+    Promise.resolve(promise).then((v) => { clearTimeout(t); finish(v); }, () => { clearTimeout(t); finish(null); });
+  });
+}
 
 async function initAuth() {
   if (isLocalhost() && getQuery('devskip') === '1') { onAuthed(devUser()); return; }
   // Settings are loaded once for every page; wait so require_login is honoured.
-  try { if (window.GSSettings && typeof window.GSSettings.ready === 'function') await window.GSSettings.ready(); } catch (e) {}
+  try {
+    if (window.GSSettings && typeof window.GSSettings.ready === 'function') {
+      await withTimeout(window.GSSettings.ready(), SETTINGS_GRACE_MS);
+    }
+  } catch (e) {}
   const allowGuest = !!(window.GSSettings && window.GSSettings.get('require_login', '1') === '0');
 
   if (!window.GAuth || typeof window.GAuth.onAuthChange !== 'function') {

@@ -26,7 +26,12 @@
 
   // Determine which view to show based on URL param
   const tabParam = getQuery('tab');
-  const isLibraryView = tabParam === 'library';
+  /* Both routes open the DOWNLOAD MANAGER: ?tab=library (the original link,
+     still used by the top-bar button and by old bookmarks) and ?tab=downloads
+     (the fifth bottom tab's own route). Before this, ?tab=downloads fell through
+     to the account settings view — which is what the owner hit: «يجب عند الضغط
+     على الزر ان يأخذك الى صفحة التنزيل». */
+  const isLibraryView = tabParam === 'library' || tabParam === 'downloads';
 
   /* The fifth bottom tab («التنزيلات» → /account?tab=library) is the download
      manager, while «مكتبتي» (the book) is the blog on /articles. Both of them

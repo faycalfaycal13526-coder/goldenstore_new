@@ -1437,11 +1437,10 @@ function topbarSearch(user) {
   const accountBtn = avatarEl(user);
   accountBtn.classList.add('topbar-avatar');
   accountBtn.setAttribute('title', user ? t('حسابك') : t('تسجيل الدخول'));
-  /* Owner: «اجعل الشريط العلوي بنفس مقاييس بلاي ستور الذي في الصورة».
-     That screenshot's bar holds exactly three actions on the right — a pill with
-     the store mark and the points total, the notifications bell with its red
-     count, and the account picture. Support / search / library moved out of the
-     bar (search is the bottom tab, library is «مكتبتي» and the downloads tab). */
+  /* Owner: «استرجع الايقونات التي في الفوق». The support / library / search
+     buttons that were removed while matching the reference are back, in their
+     original order and position, together with the points pill, the bell and
+     the account picture that were added later. */
   const pointsPill = el('a', {
     class: 'tb-points', href: '/account?tab=library',
     'aria-label': t('نقاطك'), title: t('نقاطك'),
@@ -1453,8 +1452,11 @@ function topbarSearch(user) {
     el('div', { class: 'topbar-home' },
       el('a', { href: '/', class: 'brand', 'aria-label': 'Golden Store' }, el('img', { src: '/images/logo.png', alt: 'Golden Store' })),
       el('div', { class: 'tb-spacer' }),
-      pointsPill,
+      supportTopButton(),
+      libraryBtn,
       bellBtn,
+      searchBtn,
+      pointsPill,
       accountBtn,
     ),
   );

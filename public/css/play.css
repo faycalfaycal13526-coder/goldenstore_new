@@ -106,17 +106,17 @@ input, select { font-family: inherit; }
 }
 /* Play-style home header: logo (start) ........ bell + avatar (end) */
 .topbar { padding: 10px 16px 8px; }
-.topbar-home { display: flex; align-items: center; gap: 13px; height: 48px; width: 100%; max-width: var(--maxw); margin: 0 auto; }
+.topbar-home { display: flex; align-items: center; gap: 8px; height: 48px; width: 100%; max-width: var(--maxw); margin: 0 auto; }
 .topbar-home .tb-spacer { flex: 1; }
 .brand { flex-shrink: 0; height: 48px; display: flex; align-items: center; }
 .brand img { height: 32px; width: auto; object-fit: contain; }  /* Play: 27x31 CSS */
 .topbar-home .icon-btn {
-  width: 40px; height: 40px; flex-shrink: 0;
+  width: 36px; height: 36px; flex-shrink: 0;
   /* Play Store draws no circle behind the bell: just the glyph on the page. */
   background: transparent; border: 0;
 }
 .topbar-home .icon-btn:hover { background: var(--surface-2); }
-.topbar-home .icon-btn .icon { width: 24px; height: 24px; }
+.topbar-home .icon-btn .icon { width: 23px; height: 23px; }
 .topbar-home .icon-btn.support-top-btn { border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
 /* «أنت» and «مكتبتي» share data-page="account": no store topbar at all,
    while home/games/featured keep it. Scoped so no other page is affected. */

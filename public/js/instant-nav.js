@@ -26,7 +26,6 @@
     { path: '/apps', cdn: true },
     { path: '/games', cdn: true },
     { path: '/articles', cdn: true },
-    { path: '/account?tab=downloads', cdn: false },
   ];
   var done = Object.create(null);
   var MEMO_PREFIX = 'gs_page_';

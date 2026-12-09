@@ -2210,9 +2210,14 @@ async function initAuth() {
      there is one, as a guest otherwise — and initAuth() upgrades it as soon as
      the real answer arrives. The one exception is the ACCOUNT page, which is
      about the signed-in user and would flash the guest layout. */
-  const pageKind = (document.body && document.body.dataset ? document.body.dataset.page : '') || '';
   const known = cacheAllowsInstantRender() ? cachedUser() : null;
-  if (cacheAllowsInstantRender() && pageKind !== 'account') {
+  /* EVERY page paints in this frame, the account page included (owner: «صفحة
+     التنزيلات ثقيلة قليلًا»). It used to be excluded — it waited up to
+     SETTINGS_GRACE_MS + AUTH_GRACE_MS (3s+) before drawing anything, which is a
+     skeleton on the very page a tap opens. Its own content (download manager,
+     settings) does not depend on the account: the cached account, or a guest,
+     draws exactly the same layout and the real identity arrives a moment later. */
+  if (cacheAllowsInstantRender()) {
     onAuthed(known && known.uid ? known : null);
     hideAuthGate();
   }

@@ -48,6 +48,31 @@
        html[data-theme=light], so the very first painted pixel is right. */
     document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
     document.head.appendChild(css);
+    if (!showBoot) {
+      /* Navigation (not launch): no logo, but the window must never be a silent
+         white rectangle either — a 2px gold line at the top is enough to show
+         the page is alive while its files arrive. */
+      var bar = document.createElement('div');
+      bar.id = 'gs-progress';
+      bar.style.cssText = 'position:fixed;top:0;left:0;right:0;height:2px;z-index:99;'
+        + 'background:linear-gradient(90deg,transparent,' + (light ? '#c79a06' : '#f4c01f') + ',transparent);'
+        + 'opacity:.9';
+      (document.body || document.documentElement).appendChild(bar);
+      var killBar = function () { var b = document.getElementById('gs-progress'); if (b) b.remove(); };
+      window.__gsBootDone = killBar;
+      setTimeout(killBar, 9000);
+      /* If the scripts never arrived, the page is inert. Reload it ONCE (same
+         URL, cache-busted) before showing any message: a half-loaded document is
+         far more common than a real outage, and a reload fixes it silently. */
+      setTimeout(function () {
+        try {
+          if (window.Store) return;
+          if (sessionStorage.getItem('gs_reloaded')) return;
+          sessionStorage.setItem('gs_reloaded', '1');
+          location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'r=' + Date.now());
+        } catch (e) {}
+      }, 3500);
+    }
     /* Watchdog — owner's 20:43 photo: a completely white window in the APK.
        A white screenshot can only happen before the CSS is parsed, so the colours
        and the logo now live in the document itself (see gsCritical below) and are
@@ -97,12 +122,12 @@
 })();
 </script>
 
-<script defer src="/js/icons.js?v=20261209q"></script>
-<script defer src="/js/store-settings.js?v=20261209q"></script>
-<script defer src="/js/content-i18n.js?v=20261209q"></script>
-<script defer src="/js/lang.js?v=20261209q"></script>
+<script defer src="/js/icons.js?v=20261209r"></script>
+<script defer src="/js/store-settings.js?v=20261209r"></script>
+<script defer src="/js/content-i18n.js?v=20261209r"></script>
+<script defer src="/js/lang.js?v=20261209r"></script>
   <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=20261209q"></script>
+<script defer src="/js/instant-nav.js?v=20261209r"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title>
@@ -110,7 +135,10 @@
 <link rel="icon" type="image/png" href="/images/logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=20261209q">
+<link rel="stylesheet" href="/css/play.css?v=20261209r">
+<link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin>
+<link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
+<link rel="preload" as="style" href="/css/play.css?v=20261209r">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -151,6 +179,6 @@
       </div>
     </div>
   </div>
-  <script defer src="/js/notification-hub.js?v=20261209q"></script>
+  <script defer src="/js/notification-hub.js?v=20261209r"></script>
 </body>
 </html>

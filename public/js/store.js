@@ -2093,10 +2093,16 @@ function cacheAllowsInstantRender() {
 
 async function initAuth() {
   if (isLocalhost() && getQuery('devskip') === '1') { onAuthed(devUser()); return; }
-  // Paint with the cached account straight away (no network), then verify.
+  /* Nothing may stand between the visitor and the first frame: not the
+     settings call, not Firebase. Browsing, opening and downloading never needed
+     an account, so the page paints immediately — with the cached account when
+     there is one, as a guest otherwise — and initAuth() upgrades it as soon as
+     the real answer arrives. The one exception is the ACCOUNT page, which is
+     about the signed-in user and would flash the guest layout. */
+  const pageKind = (document.body && document.body.dataset ? document.body.dataset.page : '') || '';
   const known = cacheAllowsInstantRender() ? cachedUser() : null;
-  if (known && known.uid) {
-    onAuthed(known);
+  if (cacheAllowsInstantRender() && pageKind !== 'account') {
+    onAuthed(known && known.uid ? known : null);
     hideAuthGate();
   }
   // Settings are loaded once for every page; wait so require_login is honoured.

@@ -830,7 +830,15 @@
           }),
           langSettingItem(),
           settingItem('refresh', t('التحقق من وجود تحديثات'),
-            t('الإصدار') + ' ' + (S.getCurrentAppVersion ? S.getCurrentAppVersion() : '—'),
+            /* The page must not state a version it cannot know: «1.0/1.17» was the
+             fallback constant, shown under «التحقق من التحديثات» while the store's
+             real build was 1.22 (owner: «يوجد خطأ في البرمجة»). Only a version the
+             app itself reports is printed. */
+          (function () {
+            const v = S.getCurrentAppVersion ? String(S.getCurrentAppVersion() || '') : '';
+            const usable = v && !/^(?:0|0\.0|1\.0|unknown|—|-)$/i.test(v);
+            return t('الإصدار') + ' ' + (usable ? v : '—');
+          })(),
             () => { if (S.checkForUpdates) S.checkForUpdates({}); }),
         ),
         telegramCard(),

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<script>
+/* First-paint boot — inline, no network, no scripts.
+   Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
+   body background comes from play.css and the skeleton from the markup, so until
+   those arrived the window painted WHITE. This paints the store's real colours
+   and a header/logo mark from the stored theme in the first bytes of the
+   document, so the app never opens as a blank white screen. */
+(function () {
+  try {
+    var light = localStorage.getItem('gs_theme') === 'light';
+    /* Owner (photo of the app, 20:34): «احذف هذه الصفحة عند التنقل بين الصفحات
+       واتركها فقط عند الدخول إلى المتجر» — the logo screen belongs to the cold
+       start, not to a tab switch. This script is the FIRST thing in <head>, so
+       the decision is made before the body is painted and the cover never
+       flashes on an internal navigation. sessionStorage survives every link
+       inside the WebView but is emptied when the app is closed: exactly the
+       line the owner drew. The static skeleton in #root still paints at once,
+       so nothing turns white — the store simply appears straight away. */
+    var showBoot = true;
+    try {
+      if (sessionStorage.getItem('gs_boot_once')) showBoot = false;
+      else sessionStorage.setItem('gs_boot_once', '1');
+    } catch (e) { showBoot = true; }
+    var css = document.createElement('style');
+    css.id = 'gs-boot';
+    css.textContent =
+      (showBoot ? '' : '#gsBoot{display:none!important}')
+      + 'html,body{background:' + (light ? '#f4f5f7' : '#0d0d0f') + '!important}'
+      + 'html{color-scheme:' + (light ? 'light' : 'dark') + '}'
+      + '#gsBoot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;'
+      + 'justify-content:center;gap:14px;background:' + (light ? '#f4f5f7' : '#0d0d0f') + ';z-index:5}'
+      + '#gsBoot img{width:96px;height:96px;object-fit:contain;'
+      + 'filter:drop-shadow(0 8px 24px rgba(0,0,0,' + (light ? '.18' : '.55') + '))}'
+      + '#gsBoot span{font:800 20px/1.2 system-ui,sans-serif;color:' + (light ? '#111' : '#fff') + '}'
+      + '#gsBoot b{color:' + (light ? '#c79a06' : '#f4c01f') + '}'
+      + '#gsBoot .bar{width:120px;height:3px;border-radius:2px;overflow:hidden;'
+      + 'background:' + (light ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.12)') + '}'
+      + '#gsBoot .bar i{display:block;width:40%;height:100%;border-radius:2px;'
+      + 'background:' + (light ? '#c79a06' : '#f4c01f') + ';'
+      + 'animation:gsBootSlide 1.1s ease-in-out infinite}'
+      + '@keyframes gsBootSlide{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}';
+    /* The theme must be on <html> itself, not only inside the injected block:
+       the critical <style id="gsCritical"> in <head> keys the light background off
+       html[data-theme=light], so the very first painted pixel is right. */
+    document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
+    document.head.appendChild(css);
+    if (!showBoot) {
+      /* Navigation (not launch): no logo, but the window must never be a silent
+         white rectangle either — a 2px gold line at the top is enough to show
+         the page is alive while its files arrive. */
+      var bar = document.createElement('div');
+      bar.id = 'gs-progress';
+      bar.style.cssText = 'position:fixed;top:0;left:0;right:0;height:2px;z-index:99;'
+        + 'background:linear-gradient(90deg,transparent,' + (light ? '#c79a06' : '#f4c01f') + ',transparent);'
+        + 'opacity:.9';
+      (document.body || document.documentElement).appendChild(bar);
+      var killBar = function () { var b = document.getElementById('gs-progress'); if (b) b.remove(); };
+      window.__gsBootDone = killBar;
+      setTimeout(killBar, 9000);
+      window.addEventListener('load', function () { setTimeout(killBar, 600); });
+      /* If the scripts never arrived, the page is inert. Reload it ONCE (same
+         URL, cache-busted) before showing any message: a half-loaded document is
+         far more common than a real outage, and a reload fixes it silently. */
+      setTimeout(function () {
+        try {
+          if (window.Store) return;
+          if (sessionStorage.getItem('gs_reloaded')) return;
+          sessionStorage.setItem('gs_reloaded', '1');
+          location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'r=' + Date.now());
+        } catch (e) {}
+      }, 3500);
+    }
+    /* Watchdog — owner's 20:43 photo: a completely white window in the APK.
+       The colours now live in the document itself (see gsCritical above), so it
+       is no longer possible to paint white. This block only handles a page whose
+       files never arrived:
+         · scripts missing → reload once, silently (see gs-progress block above);
+         · still missing after that reload → a readable notice, never a blank page;
+         · scripts fine but the data hopeless (8s) → the same notice.
+       It must never touch a page that is merely loading its data: the store's own
+       skeleton is a legitimate state on a slow 4G. */
+    document.addEventListener('DOMContentLoaded', function () {
+      var notice = function () {
+        try {
+          var root = document.getElementById('root');
+          if (!root) return;
+          var stillSkeleton = !!root.querySelector('.sk, .sk-card, .sk-static');
+          var empty = root.children.length === 0;
+          if (!stillSkeleton && !empty) return;
+          root.innerHTML = '';
+          var box = document.createElement('div');
+          box.setAttribute('dir', 'rtl');
+          box.style.cssText = 'padding:64px 24px;text-align:center;font:600 16px/1.9 system-ui,sans-serif;color:'
+            + (light ? '#333' : '#ddd');
+          box.innerHTML = '<div style="font-size:44px;margin-bottom:10px">\u26A0\uFE0F</div>'
+            + '<div>\u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u062a\u062c\u0631</div>'
+            + '<div style="opacity:.7;font-size:14px;margin-top:6px">\u062a\u062d\u0642\u0651\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u062b\u0645 \u0623\u0639\u062f \u0641\u062a\u062d \u0627\u0644\u062a\u0637\u0628\u064a\u0642</div>'
+            + '<div style="margin-top:18px"><a href="/" style="color:#c79a06;font-weight:800">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a></div>';
+          root.appendChild(box);
+        } catch (e) {}
+      };
+      setTimeout(function () { try { if (!window.Store) notice(); } catch (e) {} }, 4000);
+      /* A grey wall that never resolves is as bad as a white page (owner's 21:01
+         photo). Ten seconds after the document loaded, if the skeleton is still
+         the ONLY thing in #root, the page reloads itself ONCE for that path — the
+         CSS and JS are cached by now, so the second attempt is quick. If that also
+         ends on the skeleton, the notice above appears instead. */
+      setTimeout(function () {
+        try {
+          var root = document.getElementById('root');
+          if (!root) return;
+          var onlySkeleton = !!root.querySelector('.sk, .sk-card, .sk-static')
+            && !root.querySelector('.grid-card, .approw, .applist a, .d-section, .gs-cat-grid, .d-hero, .empty, .state-empty');
+          if (!onlySkeleton) return;
+          if (window.Store) {
+            /* The scripts are here, so the page is alive and may still draw: a
+               reload could easily land on the same slow request. Add a way out
+               instead of destroying what is on screen. */
+            if (document.getElementById('gsRetryBar')) return;
+            var bar = document.createElement('div');
+            bar.id = 'gsRetryBar';
+            bar.setAttribute('dir', 'rtl');
+            bar.style.cssText = 'position:fixed;left:0;right:0;bottom:78px;z-index:70;margin:0 12px;'
+              + 'padding:12px 14px;border-radius:14px;display:flex;align-items:center;gap:10px;'
+              + 'justify-content:space-between;font:700 14px/1.5 system-ui,sans-serif;'
+              + 'background:' + (light ? '#fff' : '#1b1b1f') + ';color:' + (light ? '#111' : '#fff')
+              + ';box-shadow:0 8px 26px rgba(0,0,0,.28)';
+            bar.innerHTML = '<span>\u0627\u0644\u062a\u062d\u0645\u064a\u0644 \u064a\u0637\u0648\u0644 \u0623\u0643\u062b\u0631 \u0645\u0646 \u0627\u0644\u0645\u0639\u062a\u0627\u062f</span>'
+              + '<a href="" style="padding:8px 16px;border-radius:999px;background:#f4c01f;color:#1a1500;'
+              + 'text-decoration:none;font-weight:800;white-space:nowrap">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a>';
+            document.body.appendChild(bar);
+            return;
+          }
+          /* Files missing on a page that should be static: one silent reload. */
+          var key = 'gs_retry:' + location.pathname + location.search;
+          if (sessionStorage.getItem(key)) { notice(); return; }
+          sessionStorage.setItem(key, '1');
+          location.reload();
+        } catch (e) {}
+      }, 9000);
+    });
+    // any real content removes it
+    var kill = function () {
+      var el = document.getElementById('gsBoot');
+      if (el) el.remove();
+    };
+    window.__gsBootDone = kill;
+    document.addEventListener('DOMContentLoaded', function () {
+      var root = document.getElementById('root');
+      if (!root || !window.MutationObserver) return;
+      var mo = new MutationObserver(function () {
+        if (!root.querySelector('.sk,.sk-card,.sk-static')) { kill(); mo.disconnect(); }
+      });
+      mo.observe(root, { childList: true, subtree: true });
+      setTimeout(kill, 8000);
+    });
+  } catch (e) {}
+})();
+</script>
+
+<script defer src="/js/theme-init.js"></script>
+<script defer src="/js/instant-nav.js?v=20261209v"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d0f">
+
+<!-- Google Search Console Verification -->
+<meta name="google-site-verification" content="ndI64Nlj5LFqFM2csGkMRJiJ0O1jMJqWcnEYFanbEOs" />
+
+<title>Golden Store — فتح المتجر</title>
+<meta name="description" content="Golden Store — متجر التطبيقات والألعاب. حمّل أفضل التطبيقات مجاناً بأحدث الإصدارات.">
+<link rel="icon" type="image/png" href="/images/logo.png">
+<link rel="apple-touch-icon" href="/images/logo.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
+
+<!-- Open Graph (Facebook, WhatsApp, Telegram) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Golden Store">
+<meta property="og:title" content="Golden Store — أفضل متجر للتطبيقات والألعاب">
+<meta property="og:description" content="حمّل أفضل التطبيقات والألعاب المجانية بأحدث الإصدارات. متجرك العربي الأول.">
+<meta property="og:image" content="https://goldenstore.online/images/logo.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:url" content="https://goldenstore.online/">
+<meta property="og:locale" content="ar_DZ">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Golden Store — أفضل متجر للتطبيقات والألعاب">
+<meta name="twitter:description" content="حمّل أفضل التطبيقات والألعاب المجانية بأحدث الإصدارات.">
+<meta name="twitter:image" content="https://goldenstore.online/images/logo.png">
+
+<!-- SEO -->
+<meta name="keywords" content="تطبيقات مهكرة, ألعاب مهكرة, تحميل تطبيقات, Golden Store, متجر تطبيقات, APK mod">
+<meta name="author" content="Golden Store">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://goldenstore.online/">
+
+<!-- Apple PWA -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Golden Store">
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
+<link rel="stylesheet" href="/css/play.css?v=20261209v">
+<link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin="use-credentials">
+<link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
+<link rel="preload" as="style" href="/css/play.css?v=20261209v" crossorigin="use-credentials">
+<script id="gs-apk-self-heal">
+(function(){
+  try {
+    var del = JSON.parse(localStorage.getItem('gs_deleted_apks') || '[]');
+    if (!Array.isArray(del)) del = [];
+    var states = JSON.parse(localStorage.getItem('gs_apk_states') || '{}') || {};
+    var changed = false;
+    Object.keys(states).forEach(function(k){
+      var s = states[k];
+      var sfn = (s && s.filename) || '';
+      var dead = false;
+      try { dead = !!sfn && (JSON.parse(localStorage.getItem('gs_dead_apk_files') || '[]') || []).indexOf(sfn) >= 0; } catch (e2) {}
+      if (del.indexOf(k) >= 0 || !s || s.status === 'none' ||
+          ((s.status === 'downloaded' || s.status === 'installing') && (!s.filename || dead))) {
+        delete states[k]; changed = true;
+      }
+    });
+    if (changed) localStorage.setItem('gs_apk_states', JSON.stringify(states));
+    var active = JSON.parse(localStorage.getItem('gs_active_dl') || '{}') || {};
+    var changedActive = false;
+    Object.keys(active).forEach(function(k){
+      if (del.indexOf(k) >= 0) { delete active[k]; changedActive = true; }
+    });
+    if (changedActive) localStorage.setItem('gs_active_dl', JSON.stringify(active));
+  } catch (e) {}
+})();
+</script>
+</head>
+<body data-page="games">
+<noscript><div dir="rtl" style="padding:60px 24px;text-align:center;font:600 16px/1.9 system-ui,sans-serif">
+<span style="font-size:40px">⚠️</span><br>تعذّر تحميل المتجر — الجافاسكريبت معطّل في هذا المتصفح
+</div></noscript>
+<div id="gsBoot" aria-hidden="true"><svg viewBox="0 0 96 96" width="96" height="96" aria-hidden="true"><defs><linearGradient id="gsbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#f4c01f"/><stop offset="1" stop-color="#b8860b"/></linearGradient></defs><path d="M30 18c0-6 6-9 11-6l40 24c5 3 5 11 0 14L41 74c-5 3-11 0-11-6z" fill="url(#gsbg)"/></svg><span>Golden<b>Store</b></span><span class="bar"><i></i></span></div>
+  <div class="shell" id="root"><div class="sk-static"><div class="sk-topbar"><div class="sk sk-brand"></div><div class="sk sk-spacer"></div><div class="sk sk-avatar"></div></div><div class="sk-tabs"><div class="sk sk-tab" style="width:92px"></div><div class="sk sk-tab"></div><div class="sk sk-tab" style="width:88px"></div></div><div class="sk-section"><div class="sk sk-card" style="width:100%;height:180px;margin-bottom:20px"></div><div class="sk" style="width:35%;height:18px"></div><div class="sk-hrow" style="margin-top:12px"><div class="sk-poster"><div class="sk sk-card" style="width:100px;height:100px;border-radius:20px"></div><div class="sk" style="width:80px;height:10px"></div><div class="sk" style="width:50px;height:8px"></div></div><div class="sk-poster"><div class="sk sk-card" style="width:100px;height:100px;border-radius:20px"></div><div class="sk" style="width:80px;height:10px"></div><div class="sk" style="width:50px;height:8px"></div></div><div class="sk-poster"><div class="sk sk-card" style="width:100px;height:100px;border-radius:20px"></div><div class="sk" style="width:80px;height:10px"></div><div class="sk" style="width:50px;height:8px"></div></div><div class="sk-poster"><div class="sk sk-card" style="width:100px;height:100px;border-radius:20px"></div><div class="sk" style="width:80px;height:10px"></div><div class="sk" style="width:50px;height:8px"></div></div></div><div class="sk" style="width:30%;height:18px;margin-top:22px"></div><div class="sk-row"><div class="sk sk-circle" style="width:48px;height:48px;flex-shrink:0"></div><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="sk" style="width:60%;height:12px"></div><div class="sk" style="width:40%;height:10px"></div></div></div><div class="sk-row"><div class="sk sk-circle" style="width:48px;height:48px;flex-shrink:0"></div><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="sk" style="width:60%;height:12px"></div><div class="sk" style="width:40%;height:10px"></div></div></div><div class="sk-row"><div class="sk sk-circle" style="width:48px;height:48px;flex-shrink:0"></div><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="sk" style="width:60%;height:12px"></div><div class="sk" style="width:40%;height:10px"></div></div></div><div class="sk-row"><div class="sk sk-circle" style="width:48px;height:48px;flex-shrink:0"></div><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="sk" style="width:60%;height:12px"></div><div class="sk" style="width:40%;height:10px"></div></div></div></div></div></div>
+
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+  <script defer src="/js/icons.js?v=20261209v"></script>
+  <script defer src="/js/store-settings.js?v=20261209v"></script>
+  <script defer src="/js/content-i18n.js?v=20261209v"></script>
+  <script defer src="/js/lang.js?v=20261209v"></script>
+  <script defer src="/js/firebase-auth.js?v=20261209v"></script>
+  <script defer src="/js/notifications.js?v=20261209v"></script>
+  <script defer src="/js/store.js?v=20261209v"></script>
+  <script defer src="/js/games.js?v=20261209v"></script>
+  <script defer src="/js/notification-hub.js?v=20261209v"></script>
+</body>
+</html>
+<div dir="rtl" style="padding:18px 16px;text-align:center;font:700 15px/1.8 system-ui,sans-serif">
+  <div style="font-size:15px;opacity:.85">جارٍ فتح Golden Store…</div>
+  <div style="margin-top:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+    <a href="https://goldenstore.online/" style="padding:10px 18px;border-radius:999px;background:#f4c01f;color:#1a1500;text-decoration:none;font-weight:800">الموقع</a>
+    <a href="https://goldenstore-new.pages.dev/" style="padding:10px 18px;border-radius:999px;border:1px solid #f4c01f;color:#f4c01f;text-decoration:none;font-weight:800">رابط بديل</a>
+  </div>
+</div>
+

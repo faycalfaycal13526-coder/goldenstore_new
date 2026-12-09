@@ -38,3 +38,17 @@
 # Fonts and the manifest never change under the same name.
 /manifest.webmanifest
   Cache-Control: public, max-age=86400
+
+# --- Network hardening (owner: «الإنترنت موجودة وهو لا يريد الدخول لا في الموقع
+# ولا في التطبيق»). Every entry point keeps its OLD name on purpose: an installed
+# APK and a phone's cached service worker still request index.html and the pinned
+# main bundle, so putting the new build in new files would have made those clients
+# open a page that never boots.
+/index.html
+  Cache-Control: no-cache, must-revalidate
+  X-GS-Build: 20261209
+
+# The APK pins this name (js/main.bundle.js is referenced by the old shell), so it
+# must always be the CURRENT app bundle and never a year-old cached copy.
+/js/main.bundle.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400

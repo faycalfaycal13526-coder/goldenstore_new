@@ -111,7 +111,7 @@ input, select { font-family: inherit; }
 .brand { flex-shrink: 0; height: 48px; display: flex; align-items: center; }
 .brand img { height: 48px; width: auto; object-fit: contain; }
 .topbar-home .icon-btn {
-  width: 40px; height: 40px; flex-shrink: 0;
+  width: 40px; height: 40px; flex-shrink: 0;  /* = 74 image px in the reference */
   background: var(--surface-2); border: 1px solid var(--border);
 }
 .topbar-home .icon-btn:hover { background: var(--surface-3); }
@@ -133,7 +133,8 @@ body[data-page="account"] .sk-topbar { display: none !important; }
 /* Play Store's top-right account picture: same 40px circle as the other top
    bar buttons so the row stays perfectly aligned, with the photo filling it. */
 .topbar-home .topbar-avatar {
-  width: 40px; height: 40px; margin: 0; flex-shrink: 0;
+  /* Play Store's account picture is 64 image px = 34.7 CSS px */
+  width: 35px; height: 35px; margin: 0; flex-shrink: 0;
   border: 1px solid var(--border);
   background: var(--surface-2); color: var(--text-2);
   font-size: 15px; font-weight: 700;
@@ -143,6 +144,24 @@ body[data-page="account"] .sk-topbar { display: none !important; }
 .topbar-home .topbar-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .topbar-home .topbar-avatar .icon { width: 22px; height: 22px; }
 .topbar-home .topbar-avatar:active { background: var(--surface-3); }
+
+/* The store's own points pill — Play Store's Google-Play-points chip:
+   a blue capsule, 108x56 image px = 58x30 CSS, with the store mark and the
+   number inside it. Same accent as Play's, deliberately. */
+.tb-points {
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+  height: 30px; padding: 0 12px 0 6px; border-radius: 999px;
+  background: #1a73e8; color: #fff; text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tb-points:active { background: #1765cc; }
+.tb-points-ico {
+  width: 22px; height: 22px; border-radius: 50%; flex: 0 0 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #fff; color: #1a73e8;
+}
+.tb-points-ico .icon { width: 14px; height: 14px; }
+.tb-points-num { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .2px; }
 
 /* Topbar search bar */
 .topbar-search-bar {
@@ -921,7 +940,7 @@ html[dir="ltr"] .more-bar > .icon-btn .icon { transform: scaleX(-1); }
   flex: 1; display: flex; flex-direction: column;
   align-items: center; justify-content: flex-start; gap: 10px;
   padding: 6px 0 8px; overflow: hidden;
-  color: var(--text-2); font-size: 11px; font-weight: 600;
+  color: var(--text-2); font-size: 12px; font-weight: 500;
   letter-spacing: 0;
   -webkit-tap-highlight-color: transparent;
 }
@@ -935,7 +954,7 @@ html[dir="ltr"] .more-bar > .icon-btn .icon { transform: scaleX(-1); }
   transition: transform .22s cubic-bezier(.34,1.56,.64,1), color .2s ease;
 }
 .navitem .nav-label {
-  font-weight: 600; line-height: 1.2; max-width: 100%;
+  font-weight: 500; line-height: 1.2; max-width: 100%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: color .2s ease, transform .22s ease, opacity .2s ease;
 }

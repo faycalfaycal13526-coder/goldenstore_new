@@ -998,6 +998,25 @@ async function fetchNotifications() {
     return [];
   }
 }
+/* The number inside the top-bar pill. Play shows a points balance; the store
+   has no points, so it shows the honest equivalent for that destination: how
+   many items this device has in its library. Works offline (localStorage), and
+   falls back to 0 rather than a fake number. */
+function refreshPointsPill() {
+  const node = document.getElementById('tbPoints');
+  if (!node) return;
+  try {
+    const states = JSON.parse(localStorage.getItem('gs_apk_states') || '{}') || {};
+    const deleted = JSON.parse(localStorage.getItem('gs_deleted_apks') || '[]') || [];
+    const n = Object.keys(states).filter((k) => {
+      if (deleted.indexOf(k) >= 0) return false;
+      const st = states[k];
+      return st && st.status && st.status !== 'none';
+    }).length;
+    node.textContent = String(n).padStart(n < 10 ? 1 : 2, '0');
+  } catch (e) { node.textContent = '0'; }
+}
+
 async function refreshBellBadge() {
   const badge = document.querySelector('.bell-btn .bell-badge');
   if (!badge) return;
@@ -1408,7 +1427,7 @@ function topbarSearch(user) {
     title: t('الإشعارات'),
     onclick: () => { try { location.href = '/notifications'; } catch (e) {} },
   }, ico('bell'), bellBadge);
-  Promise.resolve().then(() => refreshBellBadge());
+  Promise.resolve().then(() => { refreshBellBadge(); refreshPointsPill(); });
   /* Owner: «اضف ايقونة الفوق مثل بلاي ستور تبع صورة الحساب».
      Play Store's top-right corner is the user's avatar, so the store gets the
      same thing: the account photo (or the initial when the account has none, or
@@ -1418,14 +1437,24 @@ function topbarSearch(user) {
   const accountBtn = avatarEl(user);
   accountBtn.classList.add('topbar-avatar');
   accountBtn.setAttribute('title', user ? t('حسابك') : t('تسجيل الدخول'));
+  /* Owner: «اجعل الشريط العلوي بنفس مقاييس بلاي ستور الذي في الصورة».
+     That screenshot's bar holds exactly three actions on the right — a pill with
+     the store mark and the points total, the notifications bell with its red
+     count, and the account picture. Support / search / library moved out of the
+     bar (search is the bottom tab, library is «مكتبتي» and the downloads tab). */
+  const pointsPill = el('a', {
+    class: 'tb-points', href: '/account?tab=library',
+    'aria-label': t('نقاطك'), title: t('نقاطك'),
+  },
+    el('span', { class: 'tb-points-ico' }, ico('play', 'icon')),
+    el('span', { class: 'tb-points-num', id: 'tbPoints' }, '—'),
+  );
   return el('div', { class: 'topbar' },
     el('div', { class: 'topbar-home' },
       el('a', { href: '/', class: 'brand', 'aria-label': 'Golden Store' }, el('img', { src: '/images/logo.png', alt: 'Golden Store' })),
       el('div', { class: 'tb-spacer' }),
-      supportTopButton(),
-      libraryBtn,
+      pointsPill,
       bellBtn,
-      searchBtn,
       accountBtn,
     ),
   );
@@ -1446,9 +1475,12 @@ function topbarNav(title = '', actions = []) {
 const NAV_ITEMS_RAW = [
   { key: 'games', label: 'الألعاب', icon: 'gamepad', href: '/' },
   { key: 'apps', label: 'التطبيقات', icon: 'apps', href: '/apps' },
-  // Owner request: this button opens the blog, INSIDE the app, with a normal
-  // newspaper icon.
-  { key: 'library', label: 'مكتبتي', icon: 'newsList', href: '/articles' },
+  /* Owner, pointing at Play Store's five-tab bar: «عندما تضيف زر خامس مثل الصورة
+     اجعله تبع التنزيل». «مكتبتي» now uses Play's closed-book glyph, and the
+     fifth tab is the downloads manager — the same destination as the download
+     button in the top bar, exactly like the reference. */
+  { key: 'library', label: 'مكتبتي', icon: 'bookMark', href: '/articles' },
+  { key: 'downloads', label: 'التنزيلات', icon: 'download', href: '/account?tab=library' },
   { key: 'account', label: 'أنت', icon: 'user', href: '/account' },
 ];
 /* ---------------- Legal pages, footer & sign-in consent ------------------ */

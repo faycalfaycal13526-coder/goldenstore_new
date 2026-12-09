@@ -106,16 +106,17 @@ input, select { font-family: inherit; }
 }
 /* Play-style home header: logo (start) ........ bell + avatar (end) */
 .topbar { padding: 10px 16px 8px; }
-.topbar-home { display: flex; align-items: center; gap: 6px; height: 48px; width: 100%; max-width: var(--maxw); margin: 0 auto; }
+.topbar-home { display: flex; align-items: center; gap: 13px; height: 48px; width: 100%; max-width: var(--maxw); margin: 0 auto; }
 .topbar-home .tb-spacer { flex: 1; }
 .brand { flex-shrink: 0; height: 48px; display: flex; align-items: center; }
-.brand img { height: 48px; width: auto; object-fit: contain; }
+.brand img { height: 32px; width: auto; object-fit: contain; }  /* Play: 27x31 CSS */
 .topbar-home .icon-btn {
-  width: 40px; height: 40px; flex-shrink: 0;  /* = 74 image px in the reference */
-  background: var(--surface-2); border: 1px solid var(--border);
+  width: 40px; height: 40px; flex-shrink: 0;
+  /* Play Store draws no circle behind the bell: just the glyph on the page. */
+  background: transparent; border: 0;
 }
-.topbar-home .icon-btn:hover { background: var(--surface-3); }
-.topbar-home .icon-btn .icon { width: 22px; height: 22px; }
+.topbar-home .icon-btn:hover { background: var(--surface-2); }
+.topbar-home .icon-btn .icon { width: 24px; height: 24px; }
 .topbar-home .icon-btn.support-top-btn { border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
 /* «أنت» and «مكتبتي» share data-page="account": no store topbar at all,
    while home/games/featured keep it. Scoped so no other page is affected. */
@@ -133,9 +134,9 @@ body[data-page="account"] .sk-topbar { display: none !important; }
 /* Play Store's top-right account picture: same 40px circle as the other top
    bar buttons so the row stays perfectly aligned, with the photo filling it. */
 .topbar-home .topbar-avatar {
-  /* Play Store's account picture is 64 image px = 34.7 CSS px */
+  /* Play Store's account picture is 64 image px = 34.7 CSS px, with a ring */
   width: 35px; height: 35px; margin: 0; flex-shrink: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-2, var(--border));
   background: var(--surface-2); color: var(--text-2);
   font-size: 15px; font-weight: 700;
   display: inline-flex; align-items: center; justify-content: center;

@@ -1662,12 +1662,19 @@ function cachedUser() {
 }
 
 function hideGate() { if (_gateEl) { _gateEl.remove(); _gateEl = null; } }
+/* The inline first-paint cover (see the <script> at the top of every page). */
+function dropBootCover() {
+  try { if (typeof window.__gsBootDone === 'function') window.__gsBootDone(); } catch (e) {}
+  var el = document.getElementById('gsBoot');
+  if (el) el.remove();
+}
 
 function onAuthed(user) {
   const firstRender = !_authed;
   const changed = _authed && (_user ? _user.uid : null) !== (user ? user.uid : null);
   _user = user;
   _authed = true;
+  dropBootCover();
   if (changed) emitAuthChanged(user);
   if (user && user.uid && !String(user.uid).startsWith('gs_')) notifBaseline(user.uid);
   hideGate();

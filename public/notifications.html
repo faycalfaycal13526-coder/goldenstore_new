@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=20261209i"></script>
+<script defer src="/js/instant-nav.js?v=20261209j"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title>الإشعارات — Golden Store</title>
@@ -13,7 +13,7 @@
 <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=20261209i">
+<link rel="stylesheet" href="/css/play.css?v=20261209j">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -42,18 +42,72 @@
 })();
 </script>
 </head>
+<script>
+/* First-paint boot — inline, no network, no scripts.
+   Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
+   body background comes from play.css and the skeleton from the markup, so until
+   those arrived the window painted WHITE. This paints the store's real colours
+   and a header/logo mark from the stored theme in the first bytes of the
+   document, so the app never opens as a blank white screen. */
+(function () {
+  try {
+    var light = localStorage.getItem('gs_theme') === 'light';
+    var css = document.createElement('style');
+    css.id = 'gs-boot';
+    css.textContent =
+      'html,body{background:' + (light ? '#f4f5f7' : '#0d0d0f') + '!important}'
+      + 'html{color-scheme:' + (light ? 'light' : 'dark') + '}'
+      + '#gsBoot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;'
+      + 'justify-content:center;gap:14px;background:' + (light ? '#f4f5f7' : '#0d0d0f') + ';z-index:5}'
+      + '#gsBoot img{width:96px;height:96px;object-fit:contain;'
+      + 'filter:drop-shadow(0 8px 24px rgba(0,0,0,' + (light ? '.18' : '.55') + '))}'
+      + '#gsBoot span{font:800 20px/1.2 system-ui,sans-serif;color:' + (light ? '#111' : '#fff') + '}'
+      + '#gsBoot b{color:' + (light ? '#c79a06' : '#f4c01f') + '}'
+      + '#gsBoot .bar{width:120px;height:3px;border-radius:2px;overflow:hidden;'
+      + 'background:' + (light ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.12)') + '}'
+      + '#gsBoot .bar i{display:block;width:40%;height:100%;border-radius:2px;'
+      + 'background:' + (light ? '#c79a06' : '#f4c01f') + ';'
+      + 'animation:gsBootSlide 1.1s ease-in-out infinite}'
+      + '@keyframes gsBootSlide{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}';
+    document.head.appendChild(css);
+    document.addEventListener('DOMContentLoaded', function () {
+      var host = document.createElement('div');
+      host.id = 'gsBoot';
+      host.setAttribute('aria-hidden', 'true');
+      host.innerHTML = '<img src="/images/logo.png" alt=""><span>Golden<b>Store</b></span>'
+        + '<span class="bar"><i></i></span>';
+      if (document.body) document.body.insertBefore(host, document.body.firstChild);
+    });
+    // any real content removes it
+    var kill = function () {
+      var el = document.getElementById('gsBoot');
+      if (el) el.remove();
+    };
+    window.__gsBootDone = kill;
+    document.addEventListener('DOMContentLoaded', function () {
+      var root = document.getElementById('root');
+      if (!root || !window.MutationObserver) return;
+      var mo = new MutationObserver(function () {
+        if (!root.querySelector('.sk,.sk-card,.sk-static')) { kill(); mo.disconnect(); }
+      });
+      mo.observe(root, { childList: true, subtree: true });
+      setTimeout(kill, 8000);
+    });
+  } catch (e) {}
+})();
+</script>
 <body data-page="notifications" data-no-footer="1">
   <div class="shell" id="root"></div>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script defer src="/js/icons.js?v=20261209i"></script>
-  <script defer src="/js/store-settings.js?v=20261209i"></script>
-  <script defer src="/js/content-i18n.js?v=20261209i"></script>
-  <script defer src="/js/lang.js?v=20261209i"></script>
-  <script defer src="/js/firebase-auth.js?v=20261209i"></script>
-  <script defer src="/js/store.js?v=20261209i"></script>
-  <script defer src="/js/notifications-page.js?v=20261209i"></script>
-  <script defer src="/js/notification-hub.js?v=20261209i"></script>
+  <script defer src="/js/icons.js?v=20261209j"></script>
+  <script defer src="/js/store-settings.js?v=20261209j"></script>
+  <script defer src="/js/content-i18n.js?v=20261209j"></script>
+  <script defer src="/js/lang.js?v=20261209j"></script>
+  <script defer src="/js/firebase-auth.js?v=20261209j"></script>
+  <script defer src="/js/store.js?v=20261209j"></script>
+  <script defer src="/js/notifications-page.js?v=20261209j"></script>
+  <script defer src="/js/notification-hub.js?v=20261209j"></script>
 </body>
 </html>

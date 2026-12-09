@@ -28,7 +28,12 @@
   const tabParam = getQuery('tab');
   const isLibraryView = tabParam === 'library';
 
-  S.bottomNav(isLibraryView ? 'library' : 'account');
+  /* The fifth bottom tab («التنزيلات» → /account?tab=library) is the download
+     manager, while «مكتبتي» (the book) is the blog on /articles. Both of them
+     used to highlight «مكتبتي» here, so tapping «التنزيلات» changed the page but
+     the tab never lit up. The URL says which one the visitor actually opened. */
+  const navTab = getQuery('tab');
+  S.bottomNav(navTab === 'downloads' ? 'downloads' : (isLibraryView ? 'library' : 'account'));
 
   S.ready((user) => {
     /* Owner request (round 35): «أنت» must open WITHOUT signing in. A guest now

@@ -1482,7 +1482,7 @@ const NAV_ITEMS_RAW = [
      fifth tab is the downloads manager — the same destination as the download
      button in the top bar, exactly like the reference. */
   { key: 'library', label: 'مكتبتي', icon: 'bookMark', href: '/articles' },
-  { key: 'downloads', label: 'التنزيلات', icon: 'download', href: '/account?tab=library' },
+  { key: 'downloads', label: 'التنزيلات', icon: 'download', href: '/account?tab=downloads' },
   { key: 'account', label: 'أنت', icon: 'user', href: '/account' },
 ];
 /* ---------------- Legal pages, footer & sign-in consent ------------------ */

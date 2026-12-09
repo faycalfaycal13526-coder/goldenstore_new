@@ -2,6 +2,10 @@
 // Exposed as window.Store. Public store pages use this (admin keeps common.js).
 
 const STORE = { name: 'Golden Store', domain: 'goldenstore.me' };
+/* Build marker: the inline boot script uses it to tell this bundle from a cached
+   or APK-bundled OLD one (an old bundle walls the whole store behind a sign-in
+   screen when its dead settings/API host cannot answer). */
+try { window.__gsBuild = '20261209'; } catch (e) {}
 
 /* ----------------------------- Theme (light/dark) ----------------------------- */
 const THEME_KEY = 'gs_theme';

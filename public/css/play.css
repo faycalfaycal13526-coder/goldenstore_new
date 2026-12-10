@@ -5046,6 +5046,10 @@ a.tab.active { text-decoration: none; }
   fill: none; stroke: var(--nav); stroke-width: 2.5; stroke-linecap: round;
   transition: stroke-dashoffset .25s linear;
 }
+.d-icon[data-ring="waiting"] .d-ring,
+.d-icon[data-ring="downloading"] .d-ring,
+.d-icon[data-ring="paused"] .d-ring,
+.d-icon[data-ring="ready"] .d-ring { opacity: 1; }
 .d-icon[data-ring="paused"] .d-ring-bar { stroke: var(--gold); }
 .d-icon[data-ring="ready"] .d-ring-bar { stroke: #22c55e; }
 .d-ring-cap {

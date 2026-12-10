@@ -1160,23 +1160,7 @@
     // Local, stable anchor: resolveInstallState() may run BEFORE this wrapper
     // is attached to .detail. Never use .detail.prepend() as a fallback —
     // that put the «تثبيت / حذف الملف» bar above the app icon (the glitch).
-    /* Play's two square companions to the right of the action bar: the verified
-       shield and the «more» list. Both are real controls: the shield explains what
-       «Vérifié» means, the list opens the same menu the caret already owns. */
-    const verifiedBtn = el('button', { class: 'd-sq-btn', type: 'button',
-      'aria-label': t('موثّق'), title: t('موثّق'), onclick: () => {
-        toast(t('هذا الملف يمر بمراجعة يدوية قبل نشره، وكل نسخة تُفحص عند الرفع.'), 'info');
-      } }, ico('shield', 'icon'));
-    const moreBtn = el('button', { class: 'd-sq-btn', type: 'button',
-      'aria-label': t('خيارات'), title: t('خيارات'), onclick: () => {
-        try {
-          const caret = group.querySelector('.install-caret');
-          if (caret) { caret.click(); return; }
-        } catch (e) {}
-        toast(t('خيارات التطبيق'), 'info');
-      } }, ico('list', 'icon'));
-    const sideBtns = el('div', { class: 'd-side-btns' }, verifiedBtn, moreBtn);
-    const actionsWrap = el('div', { class: 'd-actions' }, group, sideBtns);
+    const actionsWrap = el('div', { class: 'd-actions' }, group);
     /* The icon element belongs to the page, not to this control: it is looked up
        lazily so the ring is drawn on whatever icon the page actually rendered. */
     function iconHostNode() { return document.querySelector('.d-head .d-icon'); }
@@ -1217,11 +1201,6 @@
       try { runInstall({ fresh: true }); } catch (e) {}
     };
 
-    /* Play swaps the WHOLE bar, it does not add to it:
-         · idle            → INSTALLER
-         · waiting/running → one full-width ANNULER
-         · paused          → ANNULER · REPRENDRE
-       `setDlbar('running')` therefore paints a single button; 'paused' paints two. */
     function setDlbar(state) {
       if (!state) {
         dlbar.hidden = true;
@@ -1234,12 +1213,14 @@
       actionsWrap.classList.add('dlbar-on');
       dlbarState = state;
       dlbarCancel.textContent = t('إلغاء');
-      const twoUp = state === 'paused';
-      dlbarPause.hidden = !twoUp;                 /* Pause exists only when paused */
-      dlbarCancel.classList.toggle('is-full', !twoUp);
-      dlbarPause.textContent = t('متابعة');
-      dlbarPause.setAttribute('aria-label', t('متابعة'));
-      dlbarPause.classList.add('is-resume');
+      /* Both buttons are always there: Annuler · Pause, and the second one becomes
+         the filled «متابعة» while the transfer is held. */
+      dlbarPause.hidden = false;
+      dlbarCancel.classList.remove('is-full');
+      const paused = state === 'paused';
+      dlbarPause.textContent = paused ? t('متابعة') : t('إيقاف مؤقت');
+      dlbarPause.setAttribute('aria-label', paused ? t('متابعة') : t('إيقاف مؤقت'));
+      dlbarPause.classList.toggle('is-resume', paused);
     }
     /* Cancel: the same path the old X used, so nothing else has to change. */
     dlbarCancel.addEventListener('click', () => {
@@ -1247,17 +1228,6 @@
       setDlbar(null);
       showIdle();
     });
-    /* While running there is one button (Play's layout), so the pause lives on the
-       ring itself — tapping the circle holds the transfer, tapping again resumes. */
-    (function bindRingTap() {
-      const host = iconHostNode();
-      if (!host) return;
-      host.style.cursor = 'pointer';
-      host.addEventListener('click', () => {
-        if (dlbarState === 'running') { dlbarPause.click(); return; }
-        if (dlbarState === 'paused') { dlbarPause.click(); }
-      });
-    })();
     dlbarPause.addEventListener('click', () => {
       if (dlbarState === 'paused') {
         setDlbar('running');

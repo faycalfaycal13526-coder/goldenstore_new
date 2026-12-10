@@ -11,6 +11,15 @@
   };
   const root = document.getElementById('content');
 
+  /* A rejected promise nobody caught inside a section used to leave the panel empty.
+     It now lands on the same retry card. */
+  window.addEventListener('unhandledrejection', function (ev) {
+    const body = document.getElementById('tab-body');
+    if (!body || body.childElementCount > 0) return;
+    console.error('[admin] unhandled:', ev.reason);
+    renderFailure(ev.reason, activeTab);
+  });
+
   let me = null;
   let cats = [];
   let activeTab = 'dashboard';
@@ -212,7 +221,18 @@
       return Array.isArray(arr) ? arr.slice(0, 8) : [];
     } catch (e) { return []; }
   }
-  function goTab(key) { activeTab = key; renderApp(); }
+  function goTab(key) {
+    activeTab = key;
+    renderApp();
+    /* On a phone the sections are a horizontal bar; after tapping one the panel is
+       below the fold, which reads as «الصفحة لا تعمل». Bring it into view. */
+    requestAnimationFrame(() => {
+      const body = document.getElementById('tab-body');
+      if (body && window.innerWidth <= 900) {
+        try { body.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { body.scrollIntoView(); }
+      }
+    });
+  }
 
   /* ---------- Desktop content width (fixes the legacy 248px offset) ----------
      An old @media (min-width:960px) rule still applied
@@ -329,6 +349,42 @@
       el('h3', null, title),
       sub ? el('p', null, sub) : null,
     );
+  }
+
+  /* Every admin screen goes through one door, so a section can only ever end in three
+   * states: rendered, an honest error card with a retry, or (bug) an infinite spinner.
+   * Owner: «عندما أدخل لوحة التحكم وأضغط على أي صفحة لا تعمل» — a permanent spinner
+   * with no explanation is exactly what he was looking at. */
+  function renderFailure(err, key) {
+    const st = err && typeof err.status === 'number' ? err.status : 0;
+    const msg = (err && err.message) || '';
+    let title = 'تعذّر فتح هذا القسم';
+    let detail = 'حدث خطأ غير متوقع أثناء تحميل القسم.';
+    if (st === 401 || st === 403) {
+      title = 'انتهت جلسة الدخول';
+      detail = 'أعد الدخول إلى لوحة التحكم ثم افتح القسم مرة أخرى.';
+    } else if (st === 0 || msg === 'timeout' || msg === 'offline') {
+      title = 'لا يوجد اتصال';
+      detail = 'لم يستجب الخادم لهذا القسم. الأقسام الأخرى تعمل — أعد المحاولة أو تحقّق من الشبكة.';
+    } else if (st >= 500) {
+      title = 'خطأ في الخادم';
+      detail = 'الخادم ردّ بالرمز ' + st + ' لهذا القسم. القسم نفسه معطّل، لا جهازك.';
+    } else if (st === 404) {
+      title = 'هذا القسم غير متاح على الخادم';
+      detail = 'الخدمة المسؤولة عن القسم غير منشورة بعد (404). باقي الأقسام تعمل.';
+    }
+    const body = document.getElementById('tab-body') || root;
+    body.innerHTML = '';
+    body.append(el('div', { class: 'admin-failure', role: 'alert' },
+      el('div', { class: 'admin-failure-ico' }, ico('alert') || '!'),
+      el('div', { class: 'admin-failure-txt' },
+        el('strong', null, t(title)),
+        el('div', { class: 'hint' }, t(detail)),
+        st ? el('div', { class: 'admin-failure-code' }, 'HTTP ' + st + (msg ? ' — ' + msg.slice(0, 120) : '')) : null,
+      ),
+      el('button', { class: 'btn btn-secondary btn-sm', type: 'button',
+        onclick: () => { goTab(key); } }, t('إعادة المحاولة')),
+    ));
   }
 
   function showSpinner() {
@@ -1169,6 +1225,9 @@
     shell.append(topbar, nav, body);
     root.append(shell);
 
+    /* One guarded dispatcher: a section that throws shows the retry card inside the
+       panel — the shell (top bar + all sections) stays usable, nothing disappears. */
+    try {
     if (activeTab === 'dashboard') await renderDashboard(body);
     else if (activeTab === 'apps') await renderAppsList(body, 'app');
     else if (activeTab === 'games') await renderAppsList(body, 'game');
@@ -1204,6 +1263,13 @@
     else if (activeTab === 'preview') await renderDevicePreview(body);
     else if (activeTab === 'settings') await renderStoreSettings(body);
     else if (activeTab.startsWith('edit:')) await renderEditApp(body, activeTab.slice(5));
+    } catch (err) {
+      console.error('[admin] section failed:', activeTab, err);
+      renderFailure(err, activeTab);
+    } finally {
+      body.removeAttribute('aria-busy');
+      body.classList.remove('admin-body-busy');
+    }
   }
 
   function tabBtn(key, icon, label) {

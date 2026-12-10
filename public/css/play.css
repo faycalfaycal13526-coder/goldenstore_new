@@ -5092,3 +5092,28 @@ a.tab.active { text-decoration: none; }
   .gs-dlbar-btn { height: 50px; font-size: 15px; }
   .gs-dlbar { gap: 12px; }
 }
+
+/* ── The action row, exactly as Play lays it out ─────────────────────────────
+   INSTALLER (wide) + two square companions · while a file comes: one wide
+   ANNULER + the same companions · when held: ANNULER · REPRENDRE + companions. */
+.d-actions { align-items: center; gap: 10px; }
+.d-side-btns { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.d-sq-btn {
+  width: 50px; height: 50px; flex: 0 0 50px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 14px; background: transparent;
+  border: 1.5px solid var(--nav); color: var(--nav);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background .15s ease;
+}
+.d-sq-btn:active { background: color-mix(in srgb, var(--nav) 14%, transparent); }
+.d-sq-btn .icon { width: 22px; height: 22px; }
+.d-actions.dlbar-on { gap: 10px; }
+.d-actions.dlbar-on .gs-dlbar { flex: 1 1 auto; min-width: 0; }
+.gs-dlbar-btn.is-full { flex: 1 1 100%; }
+/* Idle: the install button takes the rest of the row, like Play's INSTALLER. */
+.d-actions .install-group { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 360px) {
+  .d-sq-btn { width: 44px; height: 44px; flex-basis: 44px; border-radius: 12px; }
+  .d-sq-btn .icon { width: 20px; height: 20px; }
+}

@@ -477,6 +477,12 @@
     if (hit != null) {
       var out = reflow(raw, hit);
       if (out !== node.nodeValue) { applying = true; node.nodeValue = out; applying = false; }
+      try {
+        var pe = node.parentNode;
+        if (pe && pe.nodeType === 1 && !pe.hasAttribute('data-i18n-ar') && !pe.children.length) {
+          pe.setAttribute('data-i18n-ar', core);      // remember the Arabic source
+        }
+      } catch (e) {}
       return;
     }
     queue(core, function (v) {
@@ -530,6 +536,20 @@
     for (var i = 0; i < all.length; i++) elems.push(all[i]);
     elems.forEach(function (e) {
       if (e.closest && e.closest('[data-noi18n]')) return;
+      /* Owner (French photo): «Paramètres → اللغة» stayed Arabic while every other
+         row was translated, and the bottom bar kept English labels on some
+         devices. Cause: a rendered string is only re-checked if it still matches
+         /[\u0600-\u06FF]/, and the observer did not revisit text that existed
+         before the dictionary landed. The label of a row is now also stamped with
+         its Arabic source (data-i18n-ar) on the first translation, so a missed or
+         re-rendered node can always be translated from that stamp. */
+      if (e.hasAttribute && e.hasAttribute('data-i18n-ar')) {
+        var srcAr = e.getAttribute('data-i18n-ar');
+        var want = known(srcAr);
+        if (want != null && e.children.length === 0 && e.textContent.trim() !== want) {
+          applying = true; e.textContent = want; applying = false;
+        }
+      }
       for (var a = 0; a < ATTRS.length; a++) if (e.hasAttribute && e.hasAttribute(ATTRS[a])) doAttr(e, ATTRS[a]);
     });
   }

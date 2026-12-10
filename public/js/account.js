@@ -901,10 +901,16 @@
       { code: 'hi', label: 'हिन्दी' },
       { code: 'zh', label: '中文' },
     ];
-    const currentLang = (window.GSI18N && window.GSI18N.lang) || 'ar';
+    /* Read from localStorage as well: on some launches GSI18N was not exposed yet
+       when this row was built, so it fell back to «ar» — and kept «العربية». */
+    let currentLang = 'ar';
+    try { currentLang = (window.GSI18N && window.GSI18N.lang) || localStorage.getItem('gs_lang') || 'ar'; } catch (e) {}
     const current = langs.find((l) => l.code === currentLang) || langs[0];
 
-    const dropdown = el('div', { class: 'lang-dropdown', 'data-noi18n': '' });
+    /* NOT data-noi18n: its own options are language names (they must stay in their
+       own script), but the row LABEL is an Arabic UI string that has to be
+       translated like every other row. */
+    const dropdown = el('div', { class: 'lang-dropdown' });
 
     const trigger = el('button', { type: 'button', class: 'lang-trigger' },
       ico('globe', 'icon'),
@@ -913,7 +919,7 @@
       ico('chevronDown', 'icon chevron'),
     );
 
-    const menu = el('div', { class: 'lang-menu-pop' });
+    const menu = el('div', { class: 'lang-menu-pop', 'data-noi18n': '' });
     langs.forEach((l) => {
       const item = el('button', {
         type: 'button',

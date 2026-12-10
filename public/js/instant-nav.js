@@ -159,7 +159,19 @@
     }, 2500);
   }
 
+  /* A stale page memo saved by a previous build is dropped here: after a deploy the
+     markup it holds may belong to scripts that no longer exist, and filling #root
+     with it is exactly how a working page could turn into an empty one. */
+  function dropStaleMemos() {
+    try {
+      Object.keys(sessionStorage).forEach(function (k) {
+        if (k.indexOf(MEMO_PREFIX) === 0) sessionStorage.removeItem(k);
+      });
+    } catch (e) {}
+  }
+
   function start() {
+    dropStaleMemos();
     schedule();
     rescueIfScriptsDidNotRun();
     warmOnIntent();

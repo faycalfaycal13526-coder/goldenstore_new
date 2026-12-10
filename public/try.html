@@ -21,6 +21,17 @@
        line the owner drew. The static skeleton in #root still paints at once,
        so nothing turns white — the store simply appears straight away. */
     var showBoot = true;
+    /* Deployment hygiene (owner: «كل ما اعدل على المتجر تظهر الشاشة البيضاء ولا يدخل»).
+       Every deploy replaces every hashed asset at once, and a phone can end up with
+       HTML from the new build next to a script from the old one, or with a memo /
+       reload flag saved by a previous build. Those flags are dropped here, on every
+       document, so no stale state can survive a deploy. */
+    try {
+      sessionStorage.removeItem('gs_page_/'); sessionStorage.removeItem('gs_reloaded');
+      Object.keys(sessionStorage).forEach(function (k) {
+        if (k.indexOf('gs_page_') === 0) sessionStorage.removeItem(k);
+      });
+    } catch (e) {}
     try {
       if (sessionStorage.getItem('gs_boot_once')) showBoot = false;
       else sessionStorage.setItem('gs_boot_once', '1');
@@ -169,7 +180,7 @@
 </script>
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=20261210b"></script>
+<script defer src="/js/instant-nav.js?v=20261210c"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 
@@ -213,10 +224,10 @@
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=20261210b">
+<link rel="stylesheet" href="/css/play.css?v=20261210c">
 <link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin="use-credentials">
 <link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
-<link rel="preload" as="style" href="/css/play.css?v=20261210b" crossorigin="use-credentials">
+<link rel="preload" as="style" href="/css/play.css?v=20261210c" crossorigin="use-credentials">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -255,15 +266,15 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script defer src="/js/icons.js?v=20261210b"></script>
-  <script defer src="/js/store-settings.js?v=20261210b"></script>
-  <script defer src="/js/content-i18n.js?v=20261210b"></script>
-  <script defer src="/js/lang.js?v=20261210b"></script>
-  <script defer src="/js/firebase-auth.js?v=20261210b"></script>
-  <script defer src="/js/notifications.js?v=20261210b"></script>
-  <script defer src="/js/store.js?v=20261210b"></script>
-  <script defer src="/js/games.js?v=20261210b"></script>
-  <script defer src="/js/notification-hub.js?v=20261210b"></script>
+  <script defer src="/js/icons.js?v=20261210c"></script>
+  <script defer src="/js/store-settings.js?v=20261210c"></script>
+  <script defer src="/js/content-i18n.js?v=20261210c"></script>
+  <script defer src="/js/lang.js?v=20261210c"></script>
+  <script defer src="/js/firebase-auth.js?v=20261210c"></script>
+  <script defer src="/js/notifications.js?v=20261210c"></script>
+  <script defer src="/js/store.js?v=20261210c"></script>
+  <script defer src="/js/games.js?v=20261210c"></script>
+  <script defer src="/js/notification-hub.js?v=20261210c"></script>
 </body>
 </html>
 <div dir="rtl" style="padding:18px 16px;text-align:center;font:700 15px/1.8 system-ui,sans-serif">

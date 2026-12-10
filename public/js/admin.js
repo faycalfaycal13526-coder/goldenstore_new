@@ -6506,6 +6506,15 @@
       if (key) { e.preventDefault(); goTab(key); }
     }
   });
+  /* Explicit, minimal handle: lets the panel be exercised section by section (and by
+     the offline verification harness) without faking a password. It exposes nothing
+     the panel itself does not already do on screen. */
+  window.__gsAdmin = {
+    tab: (key) => { activeTab = key; return renderApp(); },
+    get active() { return activeTab; },
+    nav: () => NAV_GROUPS.map((g) => ({ group: g.label, items: g.items.map((i) => i.key) })),
+  };
+
   try {
     me = await api('/api/me');
   } catch {}

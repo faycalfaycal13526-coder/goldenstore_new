@@ -3443,8 +3443,62 @@ function cancelDownload(slug) {
 }
 
 /* ----------------------------- Boot ----------------------------- */
+/* ── Emergency catalogue ────────────────────────────────────────────────────
+ * Owner, over and over: «عندما أعدّل شيئًا تصبح الصفحة الأولى بيضاء». Whatever the
+ * cause on his device (a slow deployment, a half-cached bundle, an error inside one
+ * page's own script), the store must never END on an empty screen. This draws a
+ * plain, self-contained list from /api/apps — no page script, no shared card code —
+ * into #root if, seven seconds after boot, nothing real is on screen yet. The page
+ * that does work always wins: it is only called when #root holds no content.
+ */
+function renderEmergencyCatalogue() {
+  try {
+    const root = document.getElementById('root');
+    if (!root || root.querySelector('.grid-card, .approw, .applist a, .d-section, .d-hero, .dlm-empty, .gs-cat-grid, h1, .tabs')) return false;
+    const light = document.documentElement.getAttribute('data-theme') === 'light';
+    const wrap = document.createElement('div');
+    wrap.id = 'gsEmergency';
+    wrap.setAttribute('dir', 'rtl');
+    wrap.style.cssText = 'padding:14px 14px 96px;font:700 15px/1.6 system-ui,sans-serif;color:'
+      + (light ? '#111' : '#eee');
+    wrap.innerHTML = '<div style="opacity:.7;font-size:13px;padding:0 4px 10px">'
+      + '\u0627\u0644\u0645\u062a\u062c\u0631 \u064a\u0639\u0645\u0644 \u0628\u0646\u0633\u062e\u0629 \u0645\u0628\u0633\u0637\u0629</div>';
+    const list = document.createElement('div');
+    list.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+    wrap.appendChild(list);
+    root.innerHTML = '';
+    root.appendChild(wrap);
+    api('/api/apps?limit=24&sort=popular').then((res) => {
+      const apps = (res && res.apps) || [];
+      if (!apps.length) { list.textContent = '\u0644\u0627 \u062a\u0648\u062c\u062f \u0639\u0646\u0627\u0635\u0631 \u0628\u0639\u062f'; return; }
+      apps.forEach((a) => {
+        const row = document.createElement('a');
+        row.href = '/app?slug=' + encodeURIComponent(a.slug);
+        row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;'
+          + 'background:' + (light ? '#fff' : '#1b1b1f') + ';color:inherit;text-decoration:none';
+        const img = document.createElement('img');
+        img.src = a.icon_url || '/images/logo.png';
+        img.style.cssText = 'width:52px;height:52px;border-radius:14px;object-fit:cover;flex:0 0 52px';
+        const name = document.createElement('div');
+        name.textContent = a.name || a.slug;
+        name.style.fontWeight = '700';
+        row.appendChild(img); row.appendChild(name);
+        list.appendChild(row);
+      });
+    }).catch(() => {
+      list.innerHTML = '<div style="opacity:.75;padding:8px 4px">'
+        + '\u062a\u0639\u0630\u0651\u0631 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u2014 '
+        + '<a href="/" style="color:#c79a06">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a></div>';
+    });
+    return true;
+  } catch (e) { return false; }
+}
+
 function boot() {
   initAuth();
+  /* Seven seconds after the store boots, if the page has drawn nothing, draw the
+     emergency catalogue. Cheap (one timer) and it can only fire on a broken page. */
+  setTimeout(() => { try { renderEmergencyCatalogue(); } catch (e) {} }, 7000);
   bindAndroidShareTarget();
   pruneStaleApkStates();
   syncNativeStates();
@@ -3701,7 +3755,7 @@ function onActiveDownloadsChange(fn) {
 })();
 
 window.Store = {
-  STORE, api, apiList, readListCacheAt, readCachedList, authedApi, el, ico, t,
+  STORE, api, apiList, readListCacheAt, readCachedList, authedApi, el, ico, t, renderEmergencyCatalogue,
   formatBytes, formatCount, formatNum, formatDate, ratingOf, ratingValue, ratingCountOf, getQuery, toast,
   publicOrigin,
   publicSiteOrigin,

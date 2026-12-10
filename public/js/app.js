@@ -1133,17 +1133,8 @@
         }
       }
     } catch (e) {}
-    const cap = host.querySelector('.d-ring-cap');
-    if (state === 'waiting' || state === 'downloading' || state === 'paused') {
-      if (!cap) {
-        const c = el('span', { class: 'd-ring-cap' });
-        host.appendChild(c);
-      }
-      const c2 = host.querySelector('.d-ring-cap');
-      if (c2) c2.textContent = state === 'paused' ? t('إيقاف مؤقت') : (state === 'waiting' ? t('في الانتظار…') : Math.round(v * 100) + '%');
-    } else if (cap) {
-      cap.remove();
-    }
+    /* The state is printed ONCE, next to the app name (see the block above) — the
+       ring itself stays clean, exactly like Play's. */
   }
 
   function installControl(app) {

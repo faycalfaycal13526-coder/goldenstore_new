@@ -1212,9 +1212,12 @@
 
   async function renderApp() {
     showSpinner();
-    try {
-      cats = (await api('/api/categories')).categories;
-    } catch {}
+    /* Categories were re-fetched on EVERY section switch, so each tap cost a full
+       round trip to the API before anything was drawn (~1.7s on a phone). They are
+       fetched once and reused; the Categories section refreshes them explicitly. */
+    if (!cats || !cats.length) {
+      try { cats = (await api('/api/categories')).categories || []; } catch {}
+    }
     root.innerHTML = '';
 
     const shell = el('div', { class: 'admin-shell' });
@@ -3433,6 +3436,8 @@
     body.innerHTML = '<div class="center-spinner"><div class="spinner"></div></div>';
     const state = await consoleState();
     const custom = state.categories || [];
+    /* Fresh categories for every other section after an edit here. */
+    if (custom.length) cats = custom;
     body.innerHTML = '';
     const slugIn = el('input', { class: 'input', placeholder: 'مثلاً: productivity', 'aria-label': t('معرف الفئة') });
     const nameIn = el('input', { class: 'input', placeholder: 'اسم الفئة بالعربية', 'aria-label': t('اسم الفئة') });

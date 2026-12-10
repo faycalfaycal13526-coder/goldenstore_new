@@ -483,14 +483,14 @@ function toast(msg, type = 'info', ms = 3000) {
 }
 
 /* ----------------------------- Cards ----------------------------- */
+/* Owner (Play screenshot): «تحت التطبيقات والألعاب مكتوب الإصدار والحجم والتقييم
+   احذفها… اجعلها لا تظهر فقط». Cards in the stores' lists now show the NAME only;
+   the rating, version and size stay on the app's own page. `data-no-meta` marks the
+   blocks so a future style can bring them back without touching this code. */
 function posterCard(a) {
-  const rt = ratingOf(a);
-  return el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'poster' },
+  return el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'poster', 'data-no-meta': '1' },
     el('div', { class: 'art' }, a.icon_url ? el('img', { src: a.icon_url, alt: appName(a), loading: 'lazy', decoding: 'async', width: '96', height: '96' }) : ico('package', 'icon icon-lg')),
     el('div', { class: 'nm' }, el('bdi', appNameAttrs(a), appName(a))),
-    rt
-      ? el('div', { class: 'rt' }, el('span', null, rt), ico('star', 'icon fill'))
-      : el('div', { class: 'rt' }, el('span', null, t('جديد'))),
   );
 }
 
@@ -520,16 +520,10 @@ function listRow(a, opts = {}) {
 }
 
 function gridCard(a) {
-  const rt = ratingOf(a);
-  return el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'grid-card' },
+  return el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'grid-card', 'data-no-meta': '1' },
     el('div', { class: 'grid-art' }, a.icon_url ? el('img', { src: a.icon_url, alt: appName(a), loading: 'lazy', decoding: 'async', width: '96', height: '96' }) : ico('package', 'icon icon-lg')),
     el('div', { class: 'grid-info' },
       el('div', { class: 'grid-name' }, el('bdi', appNameAttrs(a), appName(a))),
-      el('div', { class: 'grid-meta' }, `${a.version_name ? 'v' + a.version_name : ''}${a.version_name ? ' • ' : ''}${formatBytes(a.size_bytes || 0)}`),
-      el('div', { class: 'grid-rating' },
-        rt ? el('span', null, rt) : el('span', null, t('جديد')),
-        rt ? ico('star', 'icon fill') : null,
-      ),
     ),
   );
 }
@@ -1578,9 +1572,9 @@ function topbarSearch(user) {
       supportTopButton(),
       bellBtn,
       searchBtn,
-      accountBtn,
     ),
   );
+  void accountBtn;
   return bar;
 }
 

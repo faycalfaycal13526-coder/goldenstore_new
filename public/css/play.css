@@ -115,8 +115,8 @@ input, select { font-family: inherit; }
    block with ~160px of horizontal room before the pills start. The store's logo
    is the same kind of mark (a triangle), so it gets exactly that: 40px tall,
    never squashed, and a hard 160px ceiling so it cannot push the trailing icons. */
-.brand { flex-shrink: 0; height: 48px; display: flex; align-items: center; max-width: 160px; }
-.brand img { height: 40px; width: 40px; object-fit: contain; }
+.brand { flex-shrink: 0; height: 48px; display: flex; align-items: center; max-width: 170px; }
+.brand img { height: 44px; width: 44px; object-fit: contain; }  /* owner: «كبره قليلًا» (40 → 44) */
 .topbar-home .icon-btn {
   width: 36px; height: 36px; flex-shrink: 0;
   /* Play Store draws no circle behind the bell: just the glyph on the page. */

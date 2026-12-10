@@ -6510,6 +6510,9 @@
      the offline verification harness) without faking a password. It exposes nothing
      the panel itself does not already do on screen. */
   window.__gsAdmin = {
+    /* Only the dashboard page loads this file; every store page sets __gsBuild, so a
+       missing marker means an older copy of the page is still being used. */
+    build: '__gsBuildAdmin',
     tab: (key) => { activeTab = key; return renderApp(); },
     get active() { return activeTab; },
     nav: () => NAV_GROUPS.map((g) => ({ group: g.label, items: g.items.map((i) => i.key) })),

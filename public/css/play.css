@@ -110,8 +110,13 @@ input, select { font-family: inherit; }
 .topbar { padding: 10px 16px 8px; }
 .topbar-home { display: flex; align-items: center; gap: 8px; height: 48px; width: 100%; max-width: var(--maxw); margin: 0 auto; }
 .topbar-home .tb-spacer { flex: 1; }
-.brand { flex-shrink: 0; height: 48px; display: flex; align-items: center; }
-.brand img { height: 32px; width: auto; object-fit: contain; }  /* Play: 27x31 CSS */
+/* Owner: «اجعل لوڨو ڨولدن ستور كبير بنفس حجم لوڨو بلاي ستور الذي الفوق».
+   Measured against Play's own screenshot: the Play triangle occupies a 40px-tall
+   block with ~160px of horizontal room before the pills start. The store's logo
+   is the same kind of mark (a triangle), so it gets exactly that: 40px tall,
+   never squashed, and a hard 160px ceiling so it cannot push the trailing icons. */
+.brand { flex-shrink: 0; height: 48px; display: flex; align-items: center; max-width: 160px; }
+.brand img { height: 40px; width: 40px; object-fit: contain; }
 .topbar-home .icon-btn {
   width: 36px; height: 36px; flex-shrink: 0;
   /* Play Store draws no circle behind the bell: just the glyph on the page. */

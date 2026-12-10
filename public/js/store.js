@@ -1562,18 +1562,26 @@ function topbarSearch(user) {
     el('span', { class: 'tb-points-ico' }, ico('play', 'icon')),
     el('span', { class: 'tb-points-num', id: 'tbPoints' }, '—'),
   );
-  return el('div', { class: 'topbar' },
+  /* Owner (Play Store reference): «في الشريط العلوي احذف زر التنزيل والزر الأزرق
+     واجعل لوڨو ڨولدن ستور كبير بنفس حجم لوڨو بلاي ستور».
+     Play's bar is: its logo on the leading edge, then (trailing) the points pill,
+     the bell and the avatar. The download button in this bar was a duplicate of
+     the fifth bottom tab, and the blue pill competed with the logo — both are
+     gone. The logo now takes the size Play gives its own (40px tall, 160px of
+     room), and the avatar / bell keep their exact Play dimensions. */
+  void pointsPill; void libraryBtn;
+  const bar = el('div', { class: 'topbar' },
     el('div', { class: 'topbar-home' },
-      el('a', { href: '/', class: 'brand', 'aria-label': 'Golden Store' }, el('img', { src: '/images/logo.png', alt: 'Golden Store' })),
+      el('a', { href: '/', class: 'brand', 'aria-label': 'Golden Store' },
+        el('img', { src: '/images/logo.png', alt: 'Golden Store', width: '44', height: '44' })),
       el('div', { class: 'tb-spacer' }),
       supportTopButton(),
-      libraryBtn,
       bellBtn,
       searchBtn,
-      pointsPill,
       accountBtn,
     ),
   );
+  return bar;
 }
 
 function topbarNav(title = '', actions = []) {

@@ -152,6 +152,9 @@
        the fresh copy replaces it underneath when it lands. */
     async function renderForYou() {
       const KEYS = [q('sort=recent&limit=60'), q('sort=popular&limit=30'), q('sort=rating&limit=30')];
+      /* This page is the store's front door: if it cannot show a real list, it must
+         still show the store's own layout instead of a bare grid of names. The
+         «no apps» state is the honest answer when the catalogue is empty. */
       let painted = false;
       const warm = S.readCachedList || S.readListCacheAt;
       if (topTab === 'foryou' && typeof warm === 'function') {
@@ -172,6 +175,12 @@
       if (topTab !== 'foryou') return;                       // the user switched tab meanwhile
       if (painted && !(recent.apps || []).length) return;    // network failed: keep the cached page
       content.innerHTML = '';
+      if (!(recent.apps || []).length && !(popular.apps || []).length) {
+        /* Nothing came back: an honest, translated empty state inside the normal
+           page frame (tabs + toggle), never a nameless list. */
+        content.append(S.emptyState(t('لا توجد تطبيقات بعد'), t('ستظهر هنا تطبيقات المتجر فور إضافتها من لوحة الإدارة.')));
+        return;
+      }
       paintForYou({ recent, popular, top });
     }
 

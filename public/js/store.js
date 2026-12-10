@@ -3454,42 +3454,46 @@ function cancelDownload(slug) {
 function renderEmergencyCatalogue() {
   try {
     const root = document.getElementById('root');
-    if (!root || root.querySelector('.grid-card, .approw, .applist a, .d-section, .d-hero, .dlm-empty, .gs-cat-grid, h1, .tabs')) return false;
+    if (!root) return false;
+    /* STRICT: only a #root with NOTHING in it may be rescued. A page that is
+       showing its own skeleton, its tabs or any content is a working page — the
+       owner's screenshot proved how bad it is to replace one with a bare list
+       («ماذا هذا؟ أعد كما كان»). */
+    if (root.children.length > 0) return false;
+    if (root.querySelector('.sk, .sk-card, .sk-static, .tabs, .grid-card, .approw, .dlm-empty')) return false;
     const light = document.documentElement.getAttribute('data-theme') === 'light';
     const wrap = document.createElement('div');
     wrap.id = 'gsEmergency';
-    wrap.setAttribute('dir', 'rtl');
-    wrap.style.cssText = 'padding:14px 14px 96px;font:700 15px/1.6 system-ui,sans-serif;color:'
+    wrap.setAttribute('dir', document.documentElement.dir || 'rtl');
+    wrap.style.cssText = 'padding:10px 12px 96px;font:600 14px/1.5 system-ui,sans-serif;color:'
       + (light ? '#111' : '#eee');
-    wrap.innerHTML = '<div style="opacity:.7;font-size:13px;padding:0 4px 10px">'
-      + '\u0627\u0644\u0645\u062a\u062c\u0631 \u064a\u0639\u0645\u0644 \u0628\u0646\u0633\u062e\u0629 \u0645\u0628\u0633\u0637\u0629</div>';
-    const list = document.createElement('div');
-    list.style.cssText = 'display:flex;flex-direction:column;gap:10px';
-    wrap.appendChild(list);
-    root.innerHTML = '';
+    /* Looks like the store, not like a debug screen: the logo bar, then the same
+       three-column grid of icons + names the store uses. */
+    wrap.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:4px 2px 14px">'
+      + '<img src="/images/logo.png" alt="Golden Store" style="width:34px;height:34px;object-fit:contain">'
+      + '<b style="font-size:15px">Golden Store</b></div>'
+      + '<div id="gsEmGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px 12px"></div>';
+    const grid = wrap.querySelector('#gsEmGrid');
     root.appendChild(wrap);
     api('/api/apps?limit=24&sort=popular').then((res) => {
       const apps = (res && res.apps) || [];
-      if (!apps.length) { list.textContent = '\u0644\u0627 \u062a\u0648\u062c\u062f \u0639\u0646\u0627\u0635\u0631 \u0628\u0639\u062f'; return; }
+      if (!apps.length) { wrap.remove(); return; }
       apps.forEach((a) => {
-        const row = document.createElement('a');
-        row.href = '/app?slug=' + encodeURIComponent(a.slug);
-        row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;'
-          + 'background:' + (light ? '#fff' : '#1b1b1f') + ';color:inherit;text-decoration:none';
+        const card = document.createElement('a');
+        card.href = '/app?slug=' + encodeURIComponent(a.slug);
+        card.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;'
+          + 'color:inherit;text-decoration:none;text-align:center';
         const img = document.createElement('img');
         img.src = a.icon_url || '/images/logo.png';
-        img.style.cssText = 'width:52px;height:52px;border-radius:14px;object-fit:cover;flex:0 0 52px';
-        const name = document.createElement('div');
-        name.textContent = a.name || a.slug;
-        name.style.fontWeight = '700';
-        row.appendChild(img); row.appendChild(name);
-        list.appendChild(row);
+        img.style.cssText = 'width:76px;height:76px;border-radius:20px;object-fit:cover';
+        const nm = document.createElement('div');
+        nm.textContent = a.name || a.slug;
+        nm.style.cssText = 'font-weight:700;font-size:12.5px;line-height:1.3;'
+          + 'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden';
+        card.appendChild(img); card.appendChild(nm);
+        grid.appendChild(card);
       });
-    }).catch(() => {
-      list.innerHTML = '<div style="opacity:.75;padding:8px 4px">'
-        + '\u062a\u0639\u0630\u0651\u0631 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u2014 '
-        + '<a href="/" style="color:#c79a06">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a></div>';
-    });
+    }).catch(() => { wrap.remove(); });
     return true;
   } catch (e) { return false; }
 }
@@ -3498,7 +3502,8 @@ function boot() {
   initAuth();
   /* Seven seconds after the store boots, if the page has drawn nothing, draw the
      emergency catalogue. Cheap (one timer) and it can only fire on a broken page. */
-  setTimeout(() => { try { renderEmergencyCatalogue(); } catch (e) {} }, 7000);
+  /* 12s, and only for a #root that is literally empty (see the guard inside). */
+  setTimeout(() => { try { renderEmergencyCatalogue(); } catch (e) {} }, 12000);
   bindAndroidShareTarget();
   pruneStaleApkStates();
   syncNativeStates();

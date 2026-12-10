@@ -1100,6 +1100,10 @@
     }
     return svg;
   }
+  /* One entry point, also reachable from the page's own console for verification. */
+  window.__gsRing = function (ratio, state) {
+    try { setIconRing(document.querySelector('.d-head .d-icon'), ratio, state); return true; } catch (e) { return false; }
+  };
   function setIconRing(host, ratio, state) {
     const svg = iconRing(host);
     if (!svg) return;

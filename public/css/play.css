@@ -4999,11 +4999,28 @@ a.tab.active { text-decoration: none; }
 .d-icon img,
 .d-icon .icon { border-radius: 18px; }
 .d-icon > img { overflow: hidden; }
+/* The ring hugs the icon's ORIGINAL box and the icon shrinks inside it — exactly the
+   Play screenshot the owner sent («عند التنزيل تصغر الأيقونة مثل الصورة»). */
 .d-icon .d-ring {
-  position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px);
+  position: absolute; inset: 0; width: 100%; height: 100%;
   transform: rotate(-90deg); pointer-events: none; opacity: 0;
   transition: opacity .18s ease;
 }
+.d-icon > img, .d-icon > .icon {
+  transition: transform .22s ease;
+}
+.d-icon[data-ring="waiting"] > img, .d-icon[data-ring="downloading"] > img,
+.d-icon[data-ring="paused"] > img, .d-icon[data-ring="ready"] > img,
+.d-icon[data-ring="waiting"] > .icon, .d-icon[data-ring="downloading"] > .icon,
+.d-icon[data-ring="paused"] > .icon, .d-icon[data-ring="ready"] > .icon {
+  transform: scale(.72);
+}
+/* Status under the app name, where Play puts «En attente…». */
+.d-dl-status {
+  margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--text-2, var(--text));
+}
+.d-dl-status[data-state="ready"] { color: #22c55e; }
+.d-dl-status[data-state="paused"] { color: var(--gold); }
 .d-icon.has-ring[data-ring="waiting"] .d-ring,
 .d-icon.has-ring[data-ring="downloading"] .d-ring,
 .d-icon.has-ring[data-ring="paused"] .d-ring,
@@ -5022,8 +5039,8 @@ a.tab.active { text-decoration: none; }
 }
 .d-icon[data-ring="ready"] .d-ring-cap { color: #22c55e; }
 @media (min-width: 960px) {
-  .d-icon .d-ring { inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); }
   .d-ring-cap { bottom: -24px; font-size: 12px; }
+  .d-dl-status { font-size: 16px; }
 }
 /* Keep the icon's own rounding when the ring wrapper stops clipping. */
 .d-icon::after { border-radius: 18px; }

@@ -1113,6 +1113,26 @@
     bar.setAttribute('stroke-dasharray', C.toFixed(2) + ' ' + C.toFixed(2));
     bar.setAttribute('stroke-dashoffset', (C * (1 - v)).toFixed(2));
     host.setAttribute('data-ring', state || (v > 0 && v < 1 ? 'downloading' : 'idle'));
+    /* Play shows the state next to the app name, so the page says it there too. */
+    try {
+      const titles = document.querySelector('.d-head .d-titles');
+      if (titles) {
+        let line = titles.querySelector('.d-dl-status');
+        const active = state && state !== 'idle' && state !== 'ready';
+        if (state === 'ready') {
+          if (!line) { line = el('div', { class: 'd-dl-status' }); titles.appendChild(line); }
+          line.setAttribute('data-state', 'ready');
+          line.textContent = t('التنزيل جاهز');
+        } else if (active) {
+          if (!line) { line = el('div', { class: 'd-dl-status' }); titles.appendChild(line); }
+          line.setAttribute('data-state', state);
+          line.textContent = state === 'paused' ? t('إيقاف مؤقت')
+            : (state === 'waiting' ? t('في الانتظار…') : t('جارٍ التنزيل…'));
+        } else if (line) {
+          line.remove();
+        }
+      }
+    } catch (e) {}
     const cap = host.querySelector('.d-ring-cap');
     if (state === 'waiting' || state === 'downloading' || state === 'paused') {
       if (!cap) {

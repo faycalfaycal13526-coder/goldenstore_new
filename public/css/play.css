@@ -5117,3 +5117,5 @@ a.tab.active { text-decoration: none; }
   .d-sq-btn { width: 44px; height: 44px; flex-basis: 44px; border-radius: 12px; }
   .d-sq-btn .icon { width: 20px; height: 20px; }
 }
+/* a hidden state button must take no room at all */
+.gs-dlbar-btn[hidden] { display: none !important; }

@@ -1201,7 +1201,9 @@
     const dlbarPause = el('button', { class: 'gs-dlbar-btn', type: 'button',
       'aria-label': t('إيقاف مؤقت'), title: t('إيقاف مؤقت') }, t('إيقاف مؤقت'));
     dlbar.append(dlbarCancel, dlbarPause);
-    actionsWrap.append(dlbar);
+    /* Order matters: Play puts the wide action first, then the two companions.
+       Inserting before them keeps that order in LTR and mirrors it in RTL. */
+    actionsWrap.insertBefore(dlbar, sideBtns);
     /* The bar's own state: 'running' → Annuler + Pause; 'paused' → Annuler + Reprendre. */
     let dlbarState = 'running';
     /* Reprendre: on a phone the native downloader is told to continue; in a

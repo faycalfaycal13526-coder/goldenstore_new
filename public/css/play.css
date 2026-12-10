@@ -1623,9 +1623,9 @@ a.acct-head--guest:active { opacity: .85; }
     gap: 24px;
   }
   .d-icon {
-    width: 100px;
-    height: 100px;
-    border-radius: 24px;
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
   }
   .d-name {
     font-size: 30px;
@@ -4995,9 +4995,18 @@ a.tab.active { text-decoration: none; }
    Play's pattern: the icon keeps its own rounded square, and a thin ring runs just
    outside it with the live percentage under the icon. Nothing here touches the
    icon's size, so it can never shrink the page's layout. */
-.d-icon { position: relative; overflow: visible; }
+/* Circular, larger icon frame — the icon fills it edge to edge (owner: «اجعل لوڨو
+   اللعبة داخل الدائرة حتى الحواف، وكبّر الدائرة»). While nothing is downloading it
+   simply reads as a round app avatar; the ring appears inside the same frame. */
+.d-icon {
+  position: relative; overflow: visible;
+  width: 92px; height: 92px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 .d-icon img,
-.d-icon .icon { border-radius: 18px; }
+.d-icon .icon { border-radius: 50%; }
 .d-icon > img { overflow: hidden; }
 /* The ring hugs the icon's ORIGINAL box and the icon shrinks inside it — exactly the
    Play screenshot the owner sent («عند التنزيل تصغر الأيقونة مثل الصورة»). */
@@ -5013,7 +5022,7 @@ a.tab.active { text-decoration: none; }
 .d-icon[data-ring="paused"] > img, .d-icon[data-ring="ready"] > img,
 .d-icon[data-ring="waiting"] > .icon, .d-icon[data-ring="downloading"] > .icon,
 .d-icon[data-ring="paused"] > .icon, .d-icon[data-ring="ready"] > .icon {
-  transform: scale(.72);
+  transform: scale(.9);
 }
 /* Status under the app name, where Play puts «En attente…». */
 .d-dl-status {
@@ -5025,9 +5034,9 @@ a.tab.active { text-decoration: none; }
 .d-icon.has-ring[data-ring="downloading"] .d-ring,
 .d-icon.has-ring[data-ring="paused"] .d-ring,
 .d-icon.has-ring[data-ring="ready"] .d-ring { opacity: 1; }
-.d-ring-track { fill: none; stroke: var(--line); stroke-width: 3; }
+.d-ring-track { fill: none; stroke: var(--line); stroke-width: 2.5; }
 .d-ring-bar {
-  fill: none; stroke: var(--nav); stroke-width: 3; stroke-linecap: round;
+  fill: none; stroke: var(--nav); stroke-width: 2.5; stroke-linecap: round;
   transition: stroke-dashoffset .25s linear;
 }
 .d-icon[data-ring="paused"] .d-ring-bar { stroke: var(--gold); }
@@ -5043,7 +5052,7 @@ a.tab.active { text-decoration: none; }
   .d-dl-status { font-size: 16px; }
 }
 /* Keep the icon's own rounding when the ring wrapper stops clipping. */
-.d-icon::after { border-radius: 18px; }
+.d-icon::after { border-radius: 50%; }
 
 /* ── Play's download bar: ANNULER · PAUSE  →  ANNULER · REPRENDRE ─────────────
    Owner (19:10 photo): «أريد مثل الصورة تمامًا». Two equal outlined pills where the

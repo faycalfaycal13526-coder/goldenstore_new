@@ -1100,6 +1100,19 @@
     }
     return svg;
   }
+  /* «0% de 1,85Go» — Play prints the percentage and the total size next to the name.
+     The connector lives here, not in the shared dictionary, so no other page can be
+     affected by a one-word entry. */
+  const DL_OF = { ar: 'من', en: 'of', fr: 'de', es: 'de', tr: '/', de: 'von', pt: 'de', ru: 'из', hi: 'में से', zh: '/' };
+  let ringSizeLabel = '';
+  function dlOfWord() {
+    try { return DL_OF[(window.GSI18N && window.GSI18N.lang) || 'ar'] || 'من'; } catch (e) { return 'من'; }
+  }
+  function dlStatusText(pct) {
+    const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    return ringSizeLabel ? p + '% ' + dlOfWord() + ' ' + ringSizeLabel : p + '%';
+  }
+
   /* One entry point, also reachable from the page's own console for verification. */
   window.__gsRing = function (ratio, state) {
     try { setIconRing(document.querySelector('.d-head .d-icon'), ratio, state); return true; } catch (e) { return false; }
@@ -1126,8 +1139,7 @@
         } else if (active) {
           if (!line) { line = el('div', { class: 'd-dl-status' }); titles.appendChild(line); }
           line.setAttribute('data-state', state);
-          line.textContent = state === 'paused' ? t('إيقاف مؤقت')
-            : (state === 'waiting' ? t('في الانتظار…') : t('جارٍ التنزيل…'));
+          line.textContent = dlStatusText(v * 100);
         } else if (line) {
           line.remove();
         }
@@ -1138,6 +1150,7 @@
   }
 
   function installControl(app) {
+    try { ringSizeLabel = formatBytes(app.size_bytes || 0); } catch (e) { ringSizeLabel = ''; }
     const label = el('span', { class: 'install-label', 'data-noi18n': '' }, t('تثبيت'));
     const fill = el('span', { class: 'install-fill' });
     const btn = el('button', { class: 'btn btn-primary btn-lg install-btn', type: 'button' }, fill, label);

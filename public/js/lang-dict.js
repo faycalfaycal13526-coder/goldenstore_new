@@ -3,6 +3,14 @@
 (function () {
   "use strict";
   window.GS_DICT = {
+    // ---- Bottom navigation (the five tabs) ----
+    // These are short labels: the automatic translator produced odd words
+    // («应用领域», «我的图书馆», «Ты»), so they are pinned by hand.
+    'الألعاب': { en: 'Games', fr: 'Jeux', es: 'Juegos', tr: 'Oyunlar', de: 'Spiele', pt: 'Jogos', ru: 'Игры', hi: 'गेम', zh: '游戏' },
+    'التطبيقات': { en: 'Apps', fr: 'Applications', es: 'Apps', tr: 'Uygulamalar', de: 'Apps', pt: 'Apps', ru: 'Приложения', hi: 'ऐप्स', zh: '应用' },
+    'مكتبتي': { en: 'My library', fr: 'Ma bibliothèque', es: 'Mi biblioteca', tr: 'Kitaplığım', de: 'Meine Bibliothek', pt: 'Minha biblioteca', ru: 'Моя библиотека', hi: 'मेरी लाइब्रेरी', zh: '我的库' },
+    'التنزيلات': { en: 'Downloads', fr: 'Téléchargements', es: 'Descargas', tr: 'İndirilenler', de: 'Downloads', pt: 'Downloads', ru: 'Загрузки', hi: 'डाउनलोड', zh: '下载' },
+    'أنت': { en: 'You', fr: 'Vous', es: 'Tú', tr: 'Sen', de: 'Du', pt: 'Você', ru: 'Вы', hi: 'आप', zh: '你' },
     // ---- Store categories & browsing groups (Play-Store taxonomy) ----
     'نشر الآن': { en: 'Publish now', fr: 'Publier maintenant', es: 'Publicar ahora', tr: 'Şimdi yayınla', de: 'Jetzt veröffentlichen', pt: 'Publicar agora', ru: 'Опубликовать сейчас', hi: 'अभी प्रकाशित करें', zh: '立即发布' },
     'مواقيت الصلاة': { en: 'Prayer times', fr: 'Heures de prière', es: 'Horarios de oración', tr: 'Namaz vakitleri', de: 'Gebetszeiten', pt: 'Horários de oração', ru: 'Время намаза', hi: 'नमाज़ का समय', zh: '礼拜时间' },
@@ -1777,5 +1785,14 @@
     'نسخ النص': { en: 'Copy text', fr: 'Copier le texte', es: 'Copiar texto', tr: 'Metni kopyala', de: 'Text kopieren', pt: 'Copiar texto', ru: 'Копировать текст', hi: 'पाठ कॉपी करें', zh: '复制文本' },
     'فتح رابط التنزيل': { en: 'Open download link', fr: 'Ouvrir le lien de téléchargement', es: 'Abrir enlace de descarga', tr: 'İndirme bağlantısını açın', de: 'Öffnen Sie den Download-Link', pt: 'Abra o link de download', ru: 'Откройте ссылку для скачивания', hi: 'डाउनलोड लिंक खोलें', zh: '打开下载链接' },
     'مواقع أخرى للنشر': { en: 'Other places to publish', fr: 'Autres destinations de publication', es: 'Otros sitios para publicar', tr: 'Diğer yayın siteleri', de: 'Andere Veröffentlichungsseiten', pt: 'Outros sites de publicação', ru: 'Другие издательские сайты', hi: 'अन्य प्रकाशन साइटें', zh: '其他发布网站' },
+    // ---- Bottom navigation (the five tabs) ----
+    // Deliberately the LAST definitions in the file: the dictionary is
+    // automatically extended elsewhere, and these five labels must never lose to
+    // a machine translation («应用领域», «我的图书馆», «Ты»).
+    'الألعاب': { en: 'Games', fr: 'Jeux', es: 'Juegos', tr: 'Oyunlar', de: 'Spiele', pt: 'Jogos', ru: 'Игры', hi: 'गेम', zh: '游戏' },
+    'التطبيقات': { en: 'Apps', fr: 'Applications', es: 'Apps', tr: 'Uygulamalar', de: 'Apps', pt: 'Apps', ru: 'Приложения', hi: 'ऐप्स', zh: '应用' },
+    'مكتبتي': { en: 'My library', fr: 'Ma bibliothèque', es: 'Mi biblioteca', tr: 'Kitaplığım', de: 'Meine Bibliothek', pt: 'Minha biblioteca', ru: 'Моя библиотека', hi: 'मेरी लाइब्रेरी', zh: '我的库' },
+    'التنزيلات': { en: 'Downloads', fr: 'Téléchargements', es: 'Descargas', tr: 'İndirilenler', de: 'Downloads', pt: 'Downloads', ru: 'Загрузки', hi: 'डाउनलोड', zh: '下载' },
+    'أنت': { en: 'You', fr: 'Vous', es: 'Tú', tr: 'Sen', de: 'Du', pt: 'Você', ru: 'Вы', hi: 'आप', zh: '你' },
   }
 })();

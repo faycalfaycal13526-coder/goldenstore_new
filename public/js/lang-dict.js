@@ -1794,5 +1794,14 @@
     'مكتبتي': { en: 'My library', fr: 'Ma bibliothèque', es: 'Mi biblioteca', tr: 'Kitaplığım', de: 'Meine Bibliothek', pt: 'Minha biblioteca', ru: 'Моя библиотека', hi: 'मेरी लाइब्रेरी', zh: '我的库' },
     'التنزيلات': { en: 'Downloads', fr: 'Téléchargements', es: 'Descargas', tr: 'İndirilenler', de: 'Downloads', pt: 'Downloads', ru: 'Загрузки', hi: 'डाउनलोड', zh: '下载' },
     'أنت': { en: 'You', fr: 'Vous', es: 'Tú', tr: 'Sen', de: 'Du', pt: 'Você', ru: 'Вы', hi: 'आप', zh: '你' },
+    // ---- App page: the download ring (owner's Play screenshot) ----
+    // «En attente…» / «ANNULER» / «REPRENDRE» under the icon while a file is coming.
+    'في الانتظار…': { en: 'Waiting…', fr: 'En attente…', es: 'En espera…', tr: 'Bekliyor…', de: 'Wartet…', pt: 'Em espera…', ru: 'Ожидание…', hi: 'प्रतीक्षा में…', zh: '等待中…' },
+    'إلغاء': { en: 'Cancel', fr: 'Annuler', es: 'Cancelar', tr: 'İptal', de: 'Abbrechen', pt: 'Cancelar', ru: 'Отмена', hi: 'रद्द करें', zh: '取消' },
+    'إيقاف مؤقت': { en: 'Pause', fr: 'Pause', es: 'Pausa', tr: 'Duraklat', de: 'Pause', pt: 'Pausar', ru: 'Пауза', hi: 'रोकें', zh: '暂停' },
+    'متابعة': { en: 'Resume', fr: 'Reprendre', es: 'Reanudar', tr: 'Devam et', de: 'Fortsetzen', pt: 'Retomar', ru: 'Продолжить', hi: 'फिर से शुरू करें', zh: '继续' },
+    'التنزيل جاهز': { en: 'Download ready', fr: 'Téléchargement prêt', es: 'Descarga lista', tr: 'İndirme hazır', de: 'Download bereit', pt: 'Download pronto', ru: 'Загрузка готова', hi: 'डाउनलोड तैयार', zh: '下载完成' },
+    'جارٍ التثبيت…': { en: 'Installing…', fr: 'Installation…', es: 'Instalando…', tr: 'Yükleniyor…', de: 'Wird installiert…', pt: 'Instalando…', ru: 'Установка…', hi: 'इंस्टॉल हो रहा है…', zh: '正在安装…' },
+    'مثبّت': { en: 'Installed', fr: 'Installé', es: 'Instalado', tr: 'Yüklü', de: 'Installiert', pt: 'Instalado', ru: 'Установлено', hi: 'इंस्टॉल है', zh: '已安装' },
   }
 })();

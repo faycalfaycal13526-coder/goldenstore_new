@@ -1073,6 +1073,55 @@
     setTimeout(() => a.remove(), 30000);
   }
 
+  /* ── Download ring around the icon (owner: «أريد أن تصبح التنزيل هكذا: دائرة حول
+   * اللوغو مثل الصورة») ────────────────────────────────────────────────────────
+   * The Play Store shows a file's progress as a ring AROUND the app icon, with the
+   * status under the icon and Annuler / Pause / Reprendre beside it. This drives
+   * that ring from the same state the buttons already use, so the two can never
+   * disagree: 0 while idle, the live ratio while downloading, 100 % when ready.
+   */
+  function iconRing(host) {
+    if (!host) return null;
+    let svg = host.querySelector('.d-ring');
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'd-ring');
+      svg.setAttribute('viewBox', '0 0 100 100');
+      svg.setAttribute('aria-hidden', 'true');
+      const track = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      track.setAttribute('class', 'd-ring-track');
+      track.setAttribute('cx', '50'); track.setAttribute('cy', '50'); track.setAttribute('r', '46');
+      const bar = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      bar.setAttribute('class', 'd-ring-bar');
+      bar.setAttribute('cx', '50'); bar.setAttribute('cy', '50'); bar.setAttribute('r', '46');
+      svg.appendChild(track); svg.appendChild(bar);
+      host.classList.add('has-ring');
+      host.appendChild(svg);
+    }
+    return svg;
+  }
+  function setIconRing(host, ratio, state) {
+    const svg = iconRing(host);
+    if (!svg) return;
+    const v = Math.max(0, Math.min(1, Number(ratio) || 0));
+    const C = 2 * Math.PI * 46;
+    const bar = svg.querySelector('.d-ring-bar');
+    bar.setAttribute('stroke-dasharray', C.toFixed(2) + ' ' + C.toFixed(2));
+    bar.setAttribute('stroke-dashoffset', (C * (1 - v)).toFixed(2));
+    host.setAttribute('data-ring', state || (v > 0 && v < 1 ? 'downloading' : 'idle'));
+    const cap = host.querySelector('.d-ring-cap');
+    if (state === 'waiting' || state === 'downloading' || state === 'paused') {
+      if (!cap) {
+        const c = el('span', { class: 'd-ring-cap' });
+        host.appendChild(c);
+      }
+      const c2 = host.querySelector('.d-ring-cap');
+      if (c2) c2.textContent = state === 'paused' ? t('إيقاف مؤقت') : (state === 'waiting' ? t('في الانتظار…') : Math.round(v * 100) + '%');
+    } else if (cap) {
+      cap.remove();
+    }
+  }
+
   function installControl(app) {
     const label = el('span', { class: 'install-label', 'data-noi18n': '' }, t('تثبيت'));
     const fill = el('span', { class: 'install-fill' });
@@ -1084,6 +1133,9 @@
     // is attached to .detail. Never use .detail.prepend() as a fallback —
     // that put the «تثبيت / حذف الملف» bar above the app icon (the glitch).
     const actionsWrap = el('div', { class: 'd-actions' }, group);
+    /* The icon element belongs to the page, not to this control: it is looked up
+       lazily so the ring is drawn on whatever icon the page actually rendered. */
+    function iconHostNode() { return document.querySelector('.d-head .d-icon'); }
     let pendingActionsBar = null;
     const cancelBtn = el('button', {
       class: 'btn btn-secondary btn-lg download-cancel-btn hidden',
@@ -1172,6 +1224,7 @@
     function setProgress(ratio) {
       const v = normProgress(ratio);
       if (v < 0) return;
+      setIconRing(iconHostNode(), Math.max(displayedProgress, v), 'downloading');
       // Monotonic: a late/partial bridge value (0.02 after 0.60) can no longer
       // drag the bar back or scramble the number.
       displayedProgress = Math.max(displayedProgress, v);
@@ -1186,6 +1239,7 @@
     function setIndeterminate() {
       btn.classList.add('indeterminate');
       label.textContent = t('جارٍ التنزيل…');
+      setIconRing(iconHostNode(), displayedProgress, 'waiting');
     }
     /* The Android bridge may report progress as 0..1 OR as 0..100 — mixing the
        two made the numbers jump wildly (4500%). Everything is normalised to
@@ -1650,6 +1704,7 @@
       actionsWrap.style.display = '';
     }
     function showIdle(opts) {
+      setIconRing(iconHostNode(), 0, 'idle');
       if (!updateFlowActive) removeUpdateBar();
       removeInstalledActions();
       setCancelVisible(false);
@@ -1750,6 +1805,7 @@
       };
       if (status === 'downloading') {
         if (cancelRequested) return;
+        setIconRing(iconHostNode(), normProgress(progress) >= 0 ? normProgress(progress) : displayedProgress, 'downloading');
         // An update keeps its own dedicated bar on screen (nothing else shown).
         if (updateIntent && !updateBarEl) showUpdateBar();
         if (!updateIntent) setCancelVisible(true);
@@ -1790,6 +1846,7 @@
         btn.classList.remove('installing');
         btn.disabled = false;
         label.textContent = t('جاهز للتثبيت');
+        setIconRing(iconHostNode(), 1, 'ready');
         S.removeActiveDownload(app.slug);
         S.addToDownloadHistory(app);
         removeUpdateBar();

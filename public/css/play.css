@@ -572,7 +572,7 @@ html[dir="ltr"] .more-bar > .icon-btn .icon { transform: scaleX(-1); }
   width: 72px; height: 72px; border-radius: 18px; overflow: hidden; flex-shrink: 0;
   background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--text-3);
 }
-.d-icon img { width: 100%; height: 100%; object-fit: cover; }
+.d-icon img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .d-icon.is-zoomable {
   border: 0; padding: 0; margin: 0; appearance: none; -webkit-appearance: none;
   font: inherit; cursor: zoom-in; position: relative;
@@ -4990,3 +4990,40 @@ a.tab.active { text-decoration: none; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
 .detail .installed-actions .btn .icon { width: 18px; height: 18px; flex: none; }
+
+/* ── Download ring around the app icon (owner: «دائرة حول اللوغو مثل الصورة») ──
+   Play's pattern: the icon keeps its own rounded square, and a thin ring runs just
+   outside it with the live percentage under the icon. Nothing here touches the
+   icon's size, so it can never shrink the page's layout. */
+.d-icon { position: relative; overflow: visible; }
+.d-icon img,
+.d-icon .icon { border-radius: 18px; }
+.d-icon > img { overflow: hidden; }
+.d-icon .d-ring {
+  position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px);
+  transform: rotate(-90deg); pointer-events: none; opacity: 0;
+  transition: opacity .18s ease;
+}
+.d-icon.has-ring[data-ring="waiting"] .d-ring,
+.d-icon.has-ring[data-ring="downloading"] .d-ring,
+.d-icon.has-ring[data-ring="paused"] .d-ring,
+.d-icon.has-ring[data-ring="ready"] .d-ring { opacity: 1; }
+.d-ring-track { fill: none; stroke: var(--line); stroke-width: 3; }
+.d-ring-bar {
+  fill: none; stroke: var(--nav); stroke-width: 3; stroke-linecap: round;
+  transition: stroke-dashoffset .25s linear;
+}
+.d-icon[data-ring="paused"] .d-ring-bar { stroke: var(--gold); }
+.d-icon[data-ring="ready"] .d-ring-bar { stroke: #22c55e; }
+.d-ring-cap {
+  position: absolute; left: 50%; bottom: -20px; transform: translateX(-50%);
+  font-size: 11px; font-weight: 700; white-space: nowrap;
+  color: var(--text-2, var(--text)); pointer-events: none;
+}
+.d-icon[data-ring="ready"] .d-ring-cap { color: #22c55e; }
+@media (min-width: 960px) {
+  .d-icon .d-ring { inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); }
+  .d-ring-cap { bottom: -24px; font-size: 12px; }
+}
+/* Keep the icon's own rounding when the ring wrapper stops clipping. */
+.d-icon::after { border-radius: 18px; }

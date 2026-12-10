@@ -47,7 +47,7 @@
           if (sessionStorage.getItem('gs_build_reload')) return;
           sessionStorage.setItem('gs_build_reload', '1');
           if (location.protocol === 'http:' || location.protocol === 'https:') {
-            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=20261211f');
+            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=20261212a');
           }
         } catch (e) {}
       }, 2500);
@@ -108,8 +108,7 @@
       setTimeout(function () {
         try {
           if (window.Store) return;
-          if (sessionStorage.getItem('gs_reloaded')) return;
-          sessionStorage.setItem('gs_reloaded', '1');
+          if (window.__gsReloadOnce && !window.__gsReloadOnce('gs_reloaded')) return;
           location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'r=' + Date.now());
         } catch (e) {}
       }, 3500);
@@ -157,7 +156,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=20261211f');
+              location.replace('/?v=20261212a');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -232,18 +231,22 @@
     document.addEventListener('DOMContentLoaded', function () {
       var root = document.getElementById('root');
       if (!root || !window.MutationObserver) return;
+      /* The cover is only there to avoid a blank first pixel. The moment #root has
+         anything painted — even its own branded skeleton — the cover has done its
+         job and leaves, so the owner never waits on a splash for data. */
       var mo = new MutationObserver(function () {
-        if (!root.querySelector('.sk,.sk-card,.sk-static')) { kill(); mo.disconnect(); }
+        if (root.childElementCount > 0) { kill(); mo.disconnect(); }
       });
       mo.observe(root, { childList: true, subtree: true });
-      setTimeout(kill, 8000);
+      if (root.childElementCount > 0) kill();
+      setTimeout(kill, 2500);
     });
   } catch (e) {}
 })();
 </script>
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=20261211f"></script>
+<script defer src="/js/instant-nav.js?v=20261212a"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title>تطبيق — Golden Store</title>
@@ -252,10 +255,10 @@
 <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=20261211f">
+<link rel="stylesheet" href="/css/play.css?v=20261212a">
 <link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin="use-credentials">
 <link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
-<link rel="preload" as="style" href="/css/play.css?v=20261211f" crossorigin="use-credentials">
+<link rel="preload" as="style" href="/css/play.css?v=20261212a" crossorigin="use-credentials">
 <script id="gs-net-guard">
 /* WHY THIS EXISTS — a real screenshot from the owner's phone:
  *
@@ -351,15 +354,15 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script defer src="/js/icons.js?v=20261211f"></script>
-  <script defer src="/js/store-settings.js?v=20261211f"></script>
-  <script defer src="/js/content-i18n.js?v=20261211f"></script>
-  <script defer src="/js/lang.js?v=20261211f"></script>
-  <script defer src="/js/firebase-auth.js?v=20261211f"></script>
-  <script defer src="/js/notifications.js?v=20261211f"></script>
-  <script defer src="/js/store.js?v=20261211f"></script>
-  <script defer src="/js/share-sheet.js?v=20261211f"></script>
-  <script defer src="/js/app.js?v=20261211f"></script>
-  <script defer src="/js/notification-hub.js?v=20261211f"></script>
+  <script defer src="/js/icons.js?v=20261212a"></script>
+  <script defer src="/js/store-settings.js?v=20261212a"></script>
+  <script defer src="/js/content-i18n.js?v=20261212a"></script>
+  <script defer src="/js/lang.js?v=20261212a"></script>
+  <script defer src="/js/firebase-auth.js?v=20261212a"></script>
+  <script defer src="/js/notifications.js?v=20261212a"></script>
+  <script defer src="/js/store.js?v=20261212a"></script>
+  <script defer src="/js/share-sheet.js?v=20261212a"></script>
+  <script defer src="/js/app.js?v=20261212a"></script>
+  <script defer src="/js/notification-hub.js?v=20261212a"></script>
 </body>
 </html>

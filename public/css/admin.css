@@ -34,11 +34,19 @@
   text-decoration: none;
   flex-shrink: 0;
 }
-.admin-brand img {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+/* Bare mark: no tile, no radius, no background — the triangle alone. */
+.admin-brand img,
+.admin-brand .admin-brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
   object-fit: contain;
+}
+@media (max-width: 560px) {
+  .admin-brand img, .admin-brand .admin-brand-mark { width: 28px; height: 28px; }
 }
 .admin-brand b { color: var(--gold); }
 .admin-topbar .spacer { flex: 1; }

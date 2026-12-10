@@ -1109,9 +1109,12 @@
       el('strong', null, currentNavLabel()));
     return el('div', { class: 'admin-topbar' },
       el('div', { class: 'admin-topbar-inner' },
-        el('a', { class: 'admin-brand', href: '/', 'aria-label': 'Golden Store' },
-          el('img', { src: '/images/logo.png', alt: 'Golden Store' }),
-          el('span', null, 'Golden'), el('b', null, 'Store')),
+        /* Owner (photo 2): «وزر لوڨو ڨولدن ستور الذي يظهر في الصورة» — the panel's logo
+           cap came out as a filled tile with the triangle lost inside it. The mark is
+           now the bare triangle, exactly like the store's top bar: no tile, no radius,
+           no background — just the logo at its own proportions. */
+        el('a', { class: 'admin-brand', href: '/', title: 'Golden Store', 'aria-label': 'Golden Store' },
+          el('img', { src: '/images/logo.png', alt: 'Golden Store', class: 'admin-brand-mark' })),
         crumb,
         el('div', { class: 'spacer' }),
         el('div', { class: 'admin-title' }, 'لوحة التحكم'),

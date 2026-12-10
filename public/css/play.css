@@ -5044,3 +5044,31 @@ a.tab.active { text-decoration: none; }
 }
 /* Keep the icon's own rounding when the ring wrapper stops clipping. */
 .d-icon::after { border-radius: 18px; }
+
+/* ── Play's download bar: ANNULER · PAUSE  →  ANNULER · REPRENDRE ─────────────
+   Owner (19:10 photo): «أريد مثل الصورة تمامًا». Two equal outlined pills where the
+   install button sat, the icon shrunk inside its ring, the state under the name. */
+.gs-dlbar {
+  display: flex; align-items: stretch; gap: 10px; width: 100%; direction: inherit;
+}
+.gs-dlbar[hidden] { display: none !important; }
+.gs-dlbar-btn {
+  flex: 1 1 0; min-width: 0; height: 46px; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; background: transparent;
+  border: 1.5px solid var(--nav); color: var(--nav);
+  font-size: 14px; font-weight: 700; letter-spacing: .3px; cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.gs-dlbar-btn:active { background: color-mix(in srgb, var(--nav) 14%, transparent); }
+.gs-dlbar-btn.is-resume {
+  background: var(--nav); border-color: var(--nav); color: #fff;
+}
+/* Only ONE control set is ever on screen: the bar replaces the install button. */
+.d-actions.dlbar-on .install-group,
+.d-actions.dlbar-on .download-cancel-btn { display: none !important; }
+@media (min-width: 960px) {
+  .gs-dlbar-btn { height: 50px; font-size: 15px; }
+  .gs-dlbar { gap: 12px; }
+}

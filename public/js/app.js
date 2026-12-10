@@ -1160,6 +1160,78 @@
     }, ico('close', 'icon icon-sm'));
     group.append(cancelBtn);
 
+    /* ── Play's download bar (owner: «أريد مثل الصورة تمامًا») ────────────────
+     * While a file is coming, Play replaces the single Install button with two
+     * outlined pills — ANNULER · PAUSE — and the second one becomes REPRENDRE
+     * when the transfer is held. This bar IS that; the install button is hidden
+     * while it is up, and the bar removes itself the moment nothing is running.
+     */
+    const dlbar = el('div', { class: 'gs-dlbar', hidden: '' });
+    const dlbarCancel = el('button', { class: 'gs-dlbar-btn', type: 'button',
+      'aria-label': t('إلغاء'), title: t('إلغاء') }, t('إلغاء'));
+    const dlbarPause = el('button', { class: 'gs-dlbar-btn', type: 'button',
+      'aria-label': t('إيقاف مؤقت'), title: t('إيقاف مؤقت') }, t('إيقاف مؤقت'));
+    dlbar.append(dlbarCancel, dlbarPause);
+    actionsWrap.append(dlbar);
+    /* The bar's own state: 'running' → Annuler + Pause; 'paused' → Annuler + Reprendre. */
+    let dlbarState = 'running';
+    /* Reprendre: on a phone the native downloader is told to continue; in a
+       browser a fresh run picks up from the saved byte offset through Range. */
+    const resumeHandler = function () {
+      if (isNativeApp()) {
+        try { runInstall({ fresh: false }); } catch (e) {}
+        return;
+      }
+      try { S.clearDeletedApk && S.clearDeletedApk(app.slug); } catch (e) {}
+      try { runInstall({ fresh: true }); } catch (e) {}
+    };
+
+    function setDlbar(state) {
+      if (!state) {
+        dlbar.hidden = true;
+        dlbarState = 'running';
+        actionsWrap.classList.remove('dlbar-on');
+        document.querySelector('.detail')?.classList.remove('gs-dlbar-mode');
+        return;
+      }
+      dlbar.hidden = false;
+      actionsWrap.classList.add('dlbar-on');
+      dlbarState = state;
+      dlbarCancel.textContent = t('إلغاء');
+      dlbarPause.textContent = state === 'paused' ? t('متابعة') : t('إيقاف مؤقت');
+      dlbarPause.setAttribute('aria-label', state === 'paused' ? t('متابعة') : t('إيقاف مؤقت'));
+      dlbarPause.classList.toggle('is-resume', state === 'paused');
+    }
+    /* Cancel: the same path the old X used, so nothing else has to change. */
+    dlbarCancel.addEventListener('click', () => {
+      try { handleCancelDownload(); } catch (e) {}
+      setDlbar(null);
+      showIdle();
+    });
+    dlbarPause.addEventListener('click', () => {
+      if (dlbarState === 'paused') {
+        setDlbar('running');
+        try { resumeHandler ? resumeHandler() : runInstall({ fresh: false }); } catch (e) {}
+        return;
+      }
+      /* Pause: keep the bytes already on the device as a resume point. */
+      try {
+        if (isNativeApp() && S.pauseDownload) {
+          S.pauseDownload(app.slug, { received: receivedBytes, total: knownTotal, filename: activeFilename });
+        } else {
+          /* Web: stop the stream and remember the offset so Reprendre continues
+             from it instead of starting again at zero. */
+          try { S.pauseDownload && S.pauseDownload(app.slug, { received: receivedBytes, total: knownTotal, filename: activeFilename }); } catch (e) {}
+          try { S.abortWebDownload(app.slug); } catch (e) {}
+          try { activeDownloadController && activeDownloadController.abort(); } catch (e) {}
+        }
+      } catch (e) {}
+      cancelRequested = false;
+      setIconRing(iconHostNode(), displayedProgress, 'paused');
+      setDlbar('paused');
+      toast(t('تم إيقاف التنزيل مؤقتًا'), 'info');
+    });
+
     let nativeActiveDownloadRegistered = false;
     let activeDownloadController = null;
     let activeStreamReader = null;
@@ -1720,6 +1792,7 @@
     }
     function showIdle(opts) {
       setIconRing(iconHostNode(), 0, 'idle');
+      try { setDlbar(null); } catch (e) {}
       if (!updateFlowActive) removeUpdateBar();
       removeInstalledActions();
       setCancelVisible(false);
@@ -1820,6 +1893,7 @@
       };
       if (status === 'downloading') {
         if (cancelRequested) return;
+        setDlbar('running');
         setIconRing(iconHostNode(), normProgress(progress) >= 0 ? normProgress(progress) : displayedProgress, 'downloading');
         // An update keeps its own dedicated bar on screen (nothing else shown).
         if (updateIntent && !updateBarEl) showUpdateBar();
@@ -1862,6 +1936,7 @@
         btn.disabled = false;
         label.textContent = t('جاهز للتثبيت');
         setIconRing(iconHostNode(), 1, 'ready');
+        setDlbar(null);
         S.removeActiveDownload(app.slug);
         S.addToDownloadHistory(app);
         removeUpdateBar();
@@ -2378,6 +2453,8 @@
       const controller = new AbortController();
       activeDownloadController = controller;
       S.registerWebDownload(app.slug, controller);
+      setDlbar('running');
+      setIconRing(iconHostNode(), 0, 'downloading');
       btn.classList.add('installing');
       btn.disabled = true;
       fill.style.transition = 'none';
@@ -2503,8 +2580,15 @@
            fallback for when the public domain is not configured. */
         const directApkUrl = (typeof app.apk_url === 'string' && /^https:\/\//.test(app.apk_url)) ? app.apk_url : '';
         const sourceUrl = directApkUrl || `/api/apps/${encodeURIComponent(app.slug)}/download?stream=1`;
+        /* Reprendre must CONTINUE, not restart: send the offset of the bytes that
+           are already on the device and stitch the two halves together. */
+        let resumeFrom = 0;
+        try { resumeFrom = Number(S.pausedDownloadOffset(app.slug)) || 0; } catch (e) { resumeFrom = 0; }
+        const reqHeaders = {};
+        if (resumeFrom > 0 && /^https:\/\//.test(sourceUrl)) reqHeaders.Range = 'bytes=' + resumeFrom + '-';
         const res = await fetch(sourceUrl, {
           credentials: 'include',
+          headers: reqHeaders,
           signal: activeDownloadController.signal,
         });
         if (!res.ok || !res.body) throw new Error('http_' + res.status);

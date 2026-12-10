@@ -1187,7 +1187,7 @@
     dlbar.append(dlbarCancel, dlbarPause);
     /* Order matters: Play puts the wide action first, then the two companions.
        Inserting before them keeps that order in LTR and mirrors it in RTL. */
-    actionsWrap.insertBefore(dlbar, sideBtns);
+    actionsWrap.append(dlbar);
     /* The bar's own state: 'running' → Annuler + Pause; 'paused' → Annuler + Reprendre. */
     let dlbarState = 'running';
     /* Reprendre: on a phone the native downloader is told to continue; in a

@@ -537,7 +537,81 @@
     } catch (e) { return false; }
   }
 
+  /* ── Pictures are shrunk on the phone BEFORE they are uploaded ────────────────
+   * Owner: «الأنترنات عندي ضعيف». A phone photo of an icon is 1–3 MB and a
+   * screenshot 2–5 MB; the bucket was holding a 238 KB 480×480 «200 px» icon and
+   * 800 KB screenshots, and every visitor paid for that on every first visit.
+   * Uploading the original was the only way to get there.
+   *
+   * Everything the console publishes is displayed far smaller than the camera
+   * produces it, so the file is redrawn at the size it will ever be shown and
+   * re-encoded as WebP (quality 80) right here, in the page, before a single byte
+   * leaves the phone. A 3 MB photo becomes ~120 KB, which is the difference
+   * between a publish that fails on a weak link and one that finishes.
+   *
+   * Rules:
+   *   · only images are touched — the APK and the videos are uploaded untouched;
+   *   · if anything goes wrong (an old WebView, a format it cannot decode) the
+   *     ORIGINAL file is uploaded exactly as before, so nothing can break;
+   *   · a file that is already small is left alone.
+   */
+  const IMAGE_LIMITS = {
+    icon: { max: 512, quality: 0.82 },        // shown at 96–200 px, never larger
+    feature: { max: 1000, quality: 0.78 },    // the wide card picture
+    screenshot: { max: 900, quality: 0.78 },  // the scroll strip on a phone
+    'video-thumb': { max: 640, quality: 0.78 },
+    'app-update-logo': { max: 512, quality: 0.82 },
+    banner: { max: 1200, quality: 0.78 },
+  };
+
+  function shrinkImage(file, kind) {
+    const limit = IMAGE_LIMITS[kind];
+    const isImage = /^image\//.test(file.type || '');
+    if (!limit || !isImage) return Promise.resolve(file);
+    // Already light enough that re-encoding could only make it worse.
+    if (file.size < 80 * 1024) return Promise.resolve(file);
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (out) => { if (!settled) { settled = true; resolve(out || file); } };
+      try {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            if (!w || !h) return done(file);
+            const scale = Math.min(1, limit.max / Math.max(w, h));
+            const cw = Math.max(1, Math.round(w * scale));
+            const ch = Math.max(1, Math.round(h * scale));
+            // A picture already inside the limit AND already compressed (WebP/JPEG
+            // under 300 KB) gains nothing from another pass.
+            if (scale === 1 && file.size < 300 * 1024 && /webp|jpeg/.test(file.type)) return done(file);
+            const canvas = document.createElement('canvas');
+            canvas.width = cw; canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return done(file);
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, cw, ch);
+            canvas.toBlob((blob) => {
+              try { URL.revokeObjectURL(url); } catch {}
+              if (!blob || !blob.size || blob.size >= file.size) return done(file);
+              const base = String(file.name || 'image').replace(/\.[^.]+$/, '');
+              const out = new File([blob], base + '.webp', { type: 'image/webp', lastModified: Date.now() });
+              done(out);
+            }, 'image/webp', limit.quality);
+          } catch { done(file); }
+        };
+        img.onerror = () => { try { URL.revokeObjectURL(url); } catch {} done(file); };
+        // A decoder that never answers must not hold the publish hostage.
+        setTimeout(() => done(file), 15000);
+        img.src = url;
+      } catch { done(file); }
+    });
+  }
+
   async function r2Upload(file, kind, slugHint, onProgress, opts) {
+    file = await shrinkImage(file, kind);
     const contentType = file.type || 'application/octet-stream';
 
     if (file.size > MULTIPART_THRESHOLD) {

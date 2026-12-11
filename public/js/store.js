@@ -1790,7 +1790,11 @@ function onAuthed(user) {
   const changed = _authed && (_user ? _user.uid : null) !== (user ? user.uid : null);
   _user = user;
   _authed = true;
-  dropBootCover();
+  /* NO cover-kill here any more. `onAuthed` fires the moment a cached session is
+     restored — before a single card is drawn — and that (not the timer) is what made
+     the owner's opening screen vanish into an empty skeleton. The cover now leaves
+     only when the store has really drawn something (see the realContent() watcher in
+     each page's <head>), which also covers the signed-out case. */
   if (changed) emitAuthChanged(user);
   if (user && user.uid && !String(user.uid).startsWith('gs_')) notifBaseline(user.uid);
   hideGate();

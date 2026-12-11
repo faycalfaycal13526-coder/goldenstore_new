@@ -31,6 +31,11 @@
     /* A host is "dead" when it is not one of the two above. Anything else — an old
      * api.goldenstore.online, a retired vercel.app deployment — is replaced. */
     var DEAD = /(^|\.)api\.goldenstore\.online$|vercel\.app$|:100::$/i;
+    /* When the app falls back to its bundled copy of the site (the WebView is on
+     * localhost/file:), a RELATIVE /api/… call resolves to the phone itself and is
+     * refused — that is what the old bundle does. Inside the shell only, those go
+     * to the live host as well. */
+    var LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/i;
 
     window.__gsAppRepair = { live: LIVE, worker: WORKER, applied: [] };
 
@@ -61,7 +66,10 @@
       if (origFetch && !origFetch.__gsPatched) {
         var patched = function (input, init) {
           try {
-            if (typeof input === 'string' && /^https?:\/\//i.test(input) && isDead(input)) {
+            if (typeof input === 'string' && /^\/(?!\/)/.test(input) && LOCAL_HOST.test(location.hostname)) {
+              input = LIVE + input;
+              window.__gsAppRepair.applied.push('fetch-relative');
+            } else if (typeof input === 'string' && /^https?:\/\//i.test(input) && isDead(input)) {
               input = input.replace(/^https?:\/\/[^/]+/i, LIVE);
               window.__gsAppRepair.applied.push('fetch');
             } else if (input && input.url && isDead(input.url)) {

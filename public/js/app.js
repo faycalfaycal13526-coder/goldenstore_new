@@ -1270,6 +1270,21 @@
       pauseGate = false;
       pauseRequested = false;
       cancelRequested = false;
+      const wasNativeHold = pausedFromNative;
+      pausedFromNative = false;
+      if (isNativeApp() && wasNativeHold && window.GSAndroid) {
+        /* Continue the SAME download in the downloader — never start a new one. */
+        try {
+          if (typeof window.GSAndroid.resumeDownload === 'function') { window.GSAndroid.resumeDownload(app.slug); }
+          else if (typeof window.GSAndroid.resumeDownloadManager === 'function') { window.GSAndroid.resumeDownloadManager(); }
+          else if (typeof window.GSAndroid.resumeAllDownloads === 'function') { window.GSAndroid.resumeAllDownloads(); }
+        } catch (e) {}
+        setDlbar('running');
+        setIconRing(iconHostNode(), displayedProgress, 'downloading');
+        btn.classList.add('installing');
+        toast(t('تم استئناف التنزيل'), 'info');
+        return;
+      }
       if (isNativeApp()) {
         try { runInstall({ fresh: false }); } catch (e) {}
         return;
@@ -1333,7 +1348,20 @@
       }
       /* HOLD — the connection is left alone, only the reading stops. */
       pauseRequested = true;
+      pausedFromNative = false;
       try {
+        if (isNativeApp() && window.GSAndroid) {
+          /* The real Android DownloadManager hold: pause THIS app's downloads. */
+          let asked = false;
+          try { if (typeof window.GSAndroid.pauseDownload === 'function') { window.GSAndroid.pauseDownload(app.slug); asked = true; } } catch (e) {}
+          if (!asked) {
+            try {
+              if (typeof window.GSAndroid.pauseDownloadManager === 'function') { window.GSAndroid.pauseDownloadManager(); asked = true; }
+              else if (typeof window.GSAndroid.pauseAllDownloads === 'function') { window.GSAndroid.pauseAllDownloads(); asked = true; }
+            } catch (e) {}
+          }
+          pausedFromNative = asked;
+        }
         if (isNativeApp() && S.pauseDownload) {
           S.pauseDownload(app.slug, { received: receivedBytes, total: knownTotal, filename: activeFilename });
         } else {
@@ -2007,6 +2035,14 @@
       };
       if (status === 'downloading') {
         if (cancelRequested) return;
+        /* While the owner has HELD the transfer, the bridge's routine progress reports
+           must not flip the bar back to «إيقاف مؤقت» — otherwise the button looks dead
+           and the spinner keeps turning (owner: «زر المؤقت لا يعمل»). */
+        if (pauseRequested || dlbarState === 'paused') {
+          pausedFromNative = true;
+          try { S.updateActiveDownloadProgress(app.slug, normProgress(progress) >= 0 ? normProgress(progress) : displayedProgress); } catch (e) {}
+          return;
+        }
         setDlbar('running');
         setIconRing(iconHostNode(), normProgress(progress) >= 0 ? normProgress(progress) : displayedProgress, 'downloading');
         // An update keeps its own dedicated bar on screen (nothing else shown).

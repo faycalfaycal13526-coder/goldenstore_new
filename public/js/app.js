@@ -1176,10 +1176,10 @@
     }, ico('close', 'icon icon-sm'));
     group.append(cancelBtn);
 
-    /* `true` on a phone (the WebView's own downloader owns the transfer, so the arc may
-       run on its own as a progress indicator), `false` in a browser (the transfer really
-       stops there, so the arc must stop with it). */
-    const RING_SELF_DRIVEN = isNativeApp();
+    /* Owner (11 Dec): «اجعل الخط يمشي مع التنزيل عادي، وعند الضغط على إيقاف مؤقت الخط لا
+       يتوقف، يعني يلف حول التطبيق». The arc is a living indicator: it keeps turning for
+       as long as a download exists, even while it is held. Only the NUMBER pauses. */
+    const RING_SELF_DRIVEN = true;
     /* ── Play's download bar (owner: «أريد مثل الصورة تمامًا») ────────────────
      * While a file is coming, Play replaces the single Install button with two
      * outlined pills — ANNULER · PAUSE — and the second one becomes REPRENDRE
@@ -1275,7 +1275,7 @@
       dlbarPause.textContent = paused ? t('استئناف') : t('إيقاف مؤقت');
       dlbarPause.setAttribute('aria-label', paused ? t('استئناف') : t('إيقاف مؤقت'));
       dlbarPause.classList.toggle('is-resume', paused);
-      if (paused || state === 'waiting') stopRingSpin(); else startRingSpin();
+      startRingSpin();          /* the arc never stops while a download exists */
     }
     /* Cancel: the same path the old X used, so nothing else has to change. */
     const onCancelTap2 = onDlbarTap(() => {

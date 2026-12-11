@@ -537,7 +537,7 @@ function toast(msg, type = 'info', ms = 3000) {
    blocks so a future style can bring them back without touching this code. */
 function posterCard(a) {
   return el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'poster', 'data-no-meta': '1' },
-    el('div', { class: 'art' }, a.icon_url ? el('img', { src: a.icon_url, alt: appName(a), loading: 'lazy', decoding: 'async', width: '96', height: '96' }) : ico('package', 'icon icon-lg')),
+    el('div', { class: 'art' }, a.icon_url ? el('img', { fetchpriority: 'low', decoding: 'async',  src: a.icon_url, alt: appName(a), loading: 'lazy', decoding: 'async', width: '96', height: '96' }) : ico('package', 'icon icon-lg')),
     el('div', { class: 'nm' }, el('bdi', appNameAttrs(a), appName(a))),
   );
 }
@@ -546,7 +546,7 @@ function listRow(a, opts = {}) {
   const cat = categoryName(a.category);
   const rt = ratingOf(a);
   return el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'approw' },
-    el('div', { class: 'art' }, a.icon_url ? el('img', { src: a.icon_url, alt: appName(a), loading: 'lazy', decoding: 'async', width: '96', height: '96' }) : ico('package', 'icon icon-lg')),
+    el('div', { class: 'art' }, a.icon_url ? el('img', { fetchpriority: 'low', decoding: 'async',  src: a.icon_url, alt: appName(a), loading: 'lazy', decoding: 'async', width: '96', height: '96' }) : ico('package', 'icon icon-lg')),
     el('div', { class: 'info' },
       el('div', { class: 'nm' }, el('bdi', appNameAttrs(a), appName(a))),
       el('div', { class: 'sub' }, el('bdi', devAttrs(a.developer), a.developer || cat || STORE.name)),
@@ -569,7 +569,7 @@ function listRow(a, opts = {}) {
 
 function gridCard(a) {
   return el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'grid-card', 'data-no-meta': '1' },
-    el('div', { class: 'grid-art' }, a.icon_url ? el('img', { src: a.icon_url, alt: appName(a), loading: 'lazy', decoding: 'async', width: '96', height: '96' }) : ico('package', 'icon icon-lg')),
+    el('div', { class: 'grid-art' }, a.icon_url ? el('img', { fetchpriority: 'low', decoding: 'async',  src: a.icon_url, alt: appName(a), loading: 'lazy', decoding: 'async', width: '96', height: '96' }) : ico('package', 'icon icon-lg')),
     el('div', { class: 'grid-info' },
       el('div', { class: 'grid-name' }, el('bdi', appNameAttrs(a), appName(a))),
     ),
@@ -580,11 +580,11 @@ function featureSlide(a) {
   const slide = el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'fc-slide' });
   const media = el('div', { class: 'fc-media' });
   if (a.feature_url) {
-    media.append(el('img', { src: a.feature_url, alt: appName(a), loading: 'lazy', decoding: 'async', class: 'fc-media-img' }));
+    media.append(el('img', { fetchpriority: 'low', decoding: 'async',  src: a.feature_url, alt: appName(a), loading: 'lazy', decoding: 'async', class: 'fc-media-img' }));
   } else {
     media.classList.add('fc-media-fallback');
     media.append(a.icon_url
-      ? el('img', { class: 'fc-fallback-ico', src: a.icon_url, alt: '', loading: 'lazy' })
+      ? el('img', { fetchpriority: 'low', decoding: 'async',  class: 'fc-fallback-ico', src: a.icon_url, alt: '', loading: 'lazy' })
       : ico('package', 'icon icon-lg'));
   }
   // Owner request: the hero (featured) image stays clean — the full description
@@ -593,7 +593,7 @@ function featureSlide(a) {
   slide.append(
     media,
     el('div', { class: 'fc-bar' },
-      el('div', { class: 'fc-bar-ico' }, a.icon_url ? el('img', { src: a.icon_url, alt: '' }) : ico('package', 'icon')),
+      el('div', { class: 'fc-bar-ico' }, a.icon_url ? el('img', { fetchpriority: 'low', decoding: 'async',  src: a.icon_url, alt: '' }) : ico('package', 'icon')),
       el('div', { class: 'fc-bar-text' },
         el('div', { class: 'fc-bar-name' }, appName(a)),
         el('div', { class: 'fc-bar-sub' },

@@ -1741,7 +1741,7 @@
       el('thead', null, el('tr', null,
         el('th', null, ''), el('th', null, 'الاسم'), el('th', null, 'التنزيلات'), el('th', null, ''))),
       el('tbody', null, ...(stats.top_apps || []).map((a) => el('tr', null,
-        el('td', { class: 'cell-icon' }, a.icon_url ? el('img', { src: a.icon_url, class: 'ico-sm' }) : el('div', { class: 'ico-sm' })),
+        el('td', { class: 'cell-icon' }, a.icon_url ? el('img', { fetchpriority: 'low', decoding: 'async',  src: a.icon_url, class: 'ico-sm' }) : el('div', { class: 'ico-sm' })),
         el('td', { 'data-label': 'الاسم' }, a.name),
         el('td', { 'data-label': 'التنزيلات' }, formatNum(a.downloads)),
         el('td', { class: 'cell-actions' },
@@ -3471,7 +3471,7 @@
         class: 'admin-order-row', draggable: 'true', 'data-slug': slug,
       },
         el('span', { class: 'admin-drag-handle', title: t('اسحب لإعادة الترتيب') }, ico('grid', 'icon')),
-        a.icon_url ? el('img', { src: a.icon_url, class: 'ico-sm' }) : el('div', { class: 'ico-sm' }),
+        a.icon_url ? el('img', { fetchpriority: 'low', decoding: 'async',  src: a.icon_url, class: 'ico-sm' }) : el('div', { class: 'ico-sm' }),
         el('strong', null, a.name || slug),
         el('span', { class: 'admin-order-meta' }, a.type === 'game' ? 'لعبة' : 'تطبيق'),
         sel, when, save);
@@ -5288,7 +5288,7 @@
         const overlay = el('div', { class: 'admin-preview-overlay', role: 'dialog', 'aria-modal': 'true' });
         const card = el('div', { class: 'admin-preview-card' },
           el('div', { class: 'admin-preview-top' },
-            a.icon_url ? el('img', { src: a.icon_url, alt: '' }) : el('div', { class: 'admin-preview-icon' }, ico('package', 'icon')),
+            a.icon_url ? el('img', { fetchpriority: 'low', decoding: 'async',  src: a.icon_url, alt: '' }) : el('div', { class: 'admin-preview-icon' }, ico('package', 'icon')),
             el('div', null, el('h2', null, a.name || '—'),
               el('span', null, a.package_name || '')),
             el('button', { class: 'icon-btn', type: 'button', 'aria-label': t('إغلاق'),
@@ -5346,7 +5346,7 @@
             return el('tr', { 'data-id': a.id },
               el('td', { class: 'admin-check-cell' }, cb),
               el('td', { class: 'cell-icon' }, a.icon_url
-                ? el('img', { src: a.icon_url, class: 'ico-sm' }) : el('div', { class: 'ico-sm' })),
+                ? el('img', { fetchpriority: 'low', decoding: 'async',  src: a.icon_url, class: 'ico-sm' }) : el('div', { class: 'ico-sm' })),
               el('td', { 'data-label': 'الاسم' }, el('div', null, a.name),
                 (a.stars > 0) ? el('span', { class: 'star-pin', style: 'position:relative; top:auto; inset-inline-end:auto; display:inline-flex; margin-top:6px;' }, ico('star'), formatNum(a.stars)) : null),
               el('td', { 'data-label': 'التصنيف' }, t(cats.find((c) => c.slug === a.category)?.name) || t(a.category) || '—'),

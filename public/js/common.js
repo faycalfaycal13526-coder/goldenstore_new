@@ -169,7 +169,7 @@ function appCard(a) {
   return el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'app-card' },
     (a.stars > 0) ? el('span', { class: 'star-pin' }, ico('star'), formatNum(a.stars)) : null,
     el('div', { class: 'ico' },
-      a.icon_url ? el('img', { src: a.icon_url, alt: a.name, loading: 'lazy' }) : ico('package', 'icon icon-xl')
+      a.icon_url ? el('img', { fetchpriority: 'low', decoding: 'async',  src: a.icon_url, alt: a.name, loading: 'lazy' }) : ico('package', 'icon icon-xl')
     ),
     el('div', { class: 'meta' },
       el('div', { class: 'name' }, el('bdi', { 'data-i18n-app': a.name || '' }, (a.name_t || a.name))),

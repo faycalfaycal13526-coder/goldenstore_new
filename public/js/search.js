@@ -222,7 +222,7 @@
       href: '/app?slug=' + encodeURIComponent(a.slug),
     },
       el('span', { class: 'ms-art' },
-        a.icon_url ? el('img', { src: a.icon_url, alt: appName(a), loading: 'lazy' }) : ico('package', 'icon icon-lg')),
+        a.icon_url ? el('img', { fetchpriority: 'low', decoding: 'async',  src: a.icon_url, alt: appName(a), loading: 'lazy' }) : ico('package', 'icon icon-lg')),
       el('span', { class: 'ms-info' },
         el('span', { class: 'ms-name' }, el('bdi', { 'data-i18n-app': a.name || '' }, appName(a))),
         el('span', { class: 'ms-sub' }, el('bdi', { 'data-i18n-dev': String(a.developer || '').replace(/[\u200e\u200f\u061c]/g, '').trim() }, a.developer || S.categoryName(a.category) || t('تطبيق'))),

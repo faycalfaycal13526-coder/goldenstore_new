@@ -1190,6 +1190,16 @@
     actionsWrap.append(dlbar);
     /* The bar's own state: 'running' → Annuler + Pause; 'paused' → Annuler + Reprendre. */
     let dlbarState = 'running';
+    /* A tiny live slice in the button's fill keeps the bar visibly alive while the
+       first bytes are still on their way, instead of a flat 0 % that looks dead. */
+    function armCreep(v) {
+      try {
+        btn.classList.add('installing');
+        btn.classList.remove('indeterminate');
+        fill.style.transition = 'width .4s linear';
+        fill.style.width = Math.max(1, Math.min(100, (Number(v) || 0) * 100)).toFixed(2) + '%';
+      } catch (e) {}
+    }
     /* Reprendre: on a phone the native downloader is told to continue; in a
        browser a fresh run picks up from the saved byte offset through Range. */
     const resumeHandler = function () {
@@ -2495,6 +2505,10 @@
       const controller = new AbortController();
       activeDownloadController = controller;
       S.registerWebDownload(app.slug, controller);
+      /* The bar is up from the very first moment the transfer exists, so Pause and
+         Cancel are reachable before a single byte has arrived. */
+      armCreep(0.01);
+      markTransferStart();
       setDlbar('running');
       setIconRing(iconHostNode(), 0, 'downloading');
       btn.classList.add('installing');

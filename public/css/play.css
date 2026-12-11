@@ -5094,3 +5094,7 @@ a.tab.active { text-decoration: none; }
 }
 
 .gs-dlbar-btn[hidden] { display: none !important; }
+/* At 0 % the bar may look dead: give it the thinnest visible sliver so the user can
+   see it is armed, and animate it while it waits for the first bytes. */
+.install-btn.installing .install-fill { min-width: 2px; }
+.gs-dlbar-btn, .install-btn { touch-action: manipulation; }

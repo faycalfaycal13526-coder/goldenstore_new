@@ -1223,18 +1223,36 @@
       dlbarPause.classList.toggle('is-resume', paused);
     }
     /* Cancel: the same path the old X used, so nothing else has to change. */
-    dlbarCancel.addEventListener('click', () => {
+    const onCancelTap2 = onDlbarTap(() => {
       try { handleCancelDownload(); } catch (e) {}
       setDlbar(null);
       showIdle();
     });
-    dlbarPause.addEventListener('click', () => {
+    dlbarCancel.addEventListener('pointerup', onCancelTap2);
+    dlbarCancel.addEventListener('touchend', onCancelTap2, { passive: false });
+    dlbarCancel.addEventListener('click', onCancelTap2);
+    /* A phone WebView can swallow the synthetic click on a pill that sits in a flex
+       row (the owner: «زر الإيقاف المؤقت لا يعمل»). The handler is shared and bound to
+       click AND pointerup/touchend, with one debounce — the same technique the old X
+       already used. */
+    let lastDlbarAt = 0;
+    function onDlbarTap(fn) {
+      return (e) => {
+        if (e && e.cancelable) { try { e.preventDefault(); } catch (err) {} }
+        const now = Date.now();
+        if (now - lastDlbarAt < 320) return;
+        lastDlbarAt = now;
+        fn();
+      };
+    }
+    const onPauseTap = onDlbarTap(() => {
       if (dlbarState === 'paused') {
         setDlbar('running');
         try { resumeHandler ? resumeHandler() : runInstall({ fresh: false }); } catch (e) {}
         return;
       }
       /* Pause: keep the bytes already on the device as a resume point. */
+      pauseRequested = true;
       try {
         if (isNativeApp() && S.pauseDownload) {
           S.pauseDownload(app.slug, { received: receivedBytes, total: knownTotal, filename: activeFilename });
@@ -1251,11 +1269,17 @@
       setDlbar('paused');
       toast(t('تم إيقاف التنزيل مؤقتًا'), 'info');
     });
+    dlbarPause.addEventListener('pointerup', onPauseTap);
+    dlbarPause.addEventListener('touchend', onPauseTap, { passive: false });
+    dlbarPause.addEventListener('click', onPauseTap);
 
     let nativeActiveDownloadRegistered = false;
     let activeDownloadController = null;
     let activeStreamReader = null;
     let cancelRequested = false;
+    /* A hold is not a failure: the stream aborts on purpose and the catch block
+       must keep the paused UI instead of showing «تعذّر التنزيل». */
+    let pauseRequested = false;
     let nativeLeaveHandler = null;
     let nativeDownloadFinished = false;
     let fileMissingRetries = 0;
@@ -1403,40 +1427,30 @@
       // A new download starts its own clock; a resume keeps the old one.
       // A zero clock means «transfer not started yet» (the ad is playing).
       if (base <= 0.02 && dlStartedAt) dlStartedAt = Date.now();
-      creepValue = Math.max(base, creepFromClock());
+      /* Owner: «لماذا ينطلق العداد من 0 إلى 5 بسرعة ثم يتوقف ثم يكمل ببطء».
+         That jump was a fabricated clock: the bar rushed to ~5% on a timer before a
+         single byte had arrived, then froze because it could not honestly go further.
+         The clock no longer runs ahead of the bytes — it only fills the tiny gaps
+         between two real reports (see the tick below). */
+      creepValue = base;
       if (creepValue <= 0) setProgress(0.01);
       creepTimer = setInterval(() => {
         if (!btn.classList.contains('installing')) { stopCreep(); return; }
-        const clock = creepFromClock();
         const silent = Date.now() - lastRealProgressAt;
-        // Real progress owns the number while it keeps advancing.
-        if (silent < 2000) {
-          if (clock > creepValue + 0.05) creepValue = clock;
+        /* Real numbers own the bar. While they keep coming the clock adds NOTHING,
+           so the percentage can never outrun the file. */
+        if (silent < 4000) return;
+        /* Genuinely silent (a slow server, a paused socket): creep by a hair so the
+           bar is visibly alive — at most +1.2% per tick and never beyond 3 points
+           over the last real value. When the real numbers resume they take over. */
+        {
+          const cap = Math.min(0.97, Math.max(0.02, lastRealValue) + 0.03);
+          const nextVal = Math.min(cap, creepValue + 0.004);
+          if (nextVal <= creepValue + 0.0005) return;
+          creepValue = nextVal;
+          setProgress(creepValue);
           return;
-        }
-        // Silence: move forward at a steady, visible pace — but stay honest.
-        // The cap grows with the silence (12 points for a short hiccup, up to
-        // 45 after ~20 s of nothing), otherwise a stalled bridge froze the bar
-        // at exactly «last real value + 12» (the reported 49 %).
-        const silentSec = silent / 1000;
-        const headroom = lastRealValue > 0 ? Math.min(0.45, 0.12 + silentSec * 0.0125) : 0.95;
-        const cap = Math.min(0.97, lastRealValue + headroom);
-        const step = lastRealValue > 0 ? creepValue + 0.012 : Math.max(creepValue + 0.012, clock);
-        const nextVal = Math.min(cap, step);
-        /* No real number has EVER arrived and the clock has run out of honest
-           room. Parking on a fabricated «95%» is what made a finished transfer
-           look stuck. Say what is actually true — the transfer continues in the
-           background — and keep the bar moving as an activity indicator. The
-           first real value from the progress pump restores the percentage. */
-        if (lastRealValue <= 0 && nextVal >= 0.94 && silentSec > 25) {
-          if (!btn.classList.contains('indeterminate')) setIndeterminate();
-          label.textContent = t('جارٍ التنزيل في الخلفية…');
-          return;
-        }
-        if (nextVal <= creepValue + 0.0005) return;
-        creepValue = nextVal;
-        setProgress(creepValue);
-      }, 250);
+        }      }, 250);
     }
     function noteRealProgress(p) {
       const v = normProgress(p);
@@ -2689,6 +2703,13 @@
         activeStreamReader = null;
         activeDownloadController = null;
         S.unregisterWebDownload(app.slug);
+        if (pauseRequested) {
+          pauseRequested = false;
+          S.unregisterWebDownload(app.slug);
+          setIconRing(iconHostNode(), displayedProgress, 'paused');
+          setDlbar('paused');
+          return;
+        }
         if (cancelRequested) {
           cancelRequested = false;
           S.removeActiveDownload(app.slug);

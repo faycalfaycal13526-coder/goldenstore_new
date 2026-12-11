@@ -1254,24 +1254,18 @@
     /* Reprendre: on a phone the native downloader is told to continue; in a
        browser a fresh run picks up from the saved byte offset through Range. */
     const resumeHandler = function () {
+      /* Same transfer, continued: open the gate, tell the UI it is running again. */
+      pauseGate = false;
+      pauseRequested = false;
+      cancelRequested = false;
       if (isNativeApp()) {
         try { runInstall({ fresh: false }); } catch (e) {}
         return;
       }
-      /* In a browser the transfer really stopped, and a page script cannot restart it
-         from a byte offset. The file's own url opens in the browser — which resumes a
-         partial download by itself — and the bar goes back to «Install» here. */
-      try {
-        const url = (typeof app.apk_url === 'string' && /^https:\/\//.test(app.apk_url))
-          ? app.apk_url
-          : `/api/media/apk/${encodeURIComponent(app.slug)}.apk`;
-        const a = document.createElement('a');
-        a.href = url; a.rel = 'noopener'; a.target = '_blank';
-        document.body.appendChild(a); a.click(); a.remove();
-      } catch (e) {}
-      setDlbar(null);
-      showIdle();
-      toast(t('تابع التنزيل من متصفح جهازك'), 'info');
+      setDlbar('running');
+      setIconRing(iconHostNode(), displayedProgress, 'downloading');
+      btn.classList.add('installing');
+      toast(t('تم استئناف التنزيل'), 'info');
     };
 
     function setDlbar(state) {
@@ -1325,22 +1319,20 @@
         try { resumeHandler ? resumeHandler() : runInstall({ fresh: false }); } catch (e) {}
         return;
       }
-      /* Pause: keep the bytes already on the device as a resume point. */
+      /* HOLD — the connection is left alone, only the reading stops. */
       pauseRequested = true;
       try {
         if (isNativeApp() && S.pauseDownload) {
           S.pauseDownload(app.slug, { received: receivedBytes, total: knownTotal, filename: activeFilename });
         } else {
-          /* Web: stop the stream and remember the offset so Reprendre continues
-             from it instead of starting again at zero. */
+          pauseGate = true;                      /* the read loop waits here */
           try { S.pauseDownload && S.pauseDownload(app.slug, { received: receivedBytes, total: knownTotal, filename: activeFilename }); } catch (e) {}
-          try { S.abortWebDownload(app.slug); } catch (e) {}
-          try { activeDownloadController && activeDownloadController.abort(); } catch (e) {}
         }
       } catch (e) {}
       cancelRequested = false;
       setIconRing(iconHostNode(), displayedProgress, 'paused');
       setDlbar('paused');
+      try { S.updateActiveDownloadProgress(app.slug, displayedProgress); } catch (e) {}
       toast(t('تم إيقاف التنزيل مؤقتًا'), 'info');
     });
     dlbarPause.addEventListener('pointerup', onPauseTap);
@@ -1351,8 +1343,10 @@
     let activeDownloadController = null;
     let activeStreamReader = null;
     let cancelRequested = false;
-    /* A hold is not a failure: the stream aborts on purpose and the catch block
-       must keep the paused UI instead of showing «تعذّر التنزيل». */
+    /* A hold is not a failure: the stream is not aborted at all. `pauseGate` stops the
+       READ loop, the connection stays open with TCP back-pressure, and resuming simply
+       continues reading — the same transfer, the same bytes, nothing re-downloaded. */
+    let pauseGate = false;
     let pauseRequested = false;
     let nativeLeaveHandler = null;
     let nativeDownloadFinished = false;
@@ -2718,10 +2712,13 @@
              2. if that refuses, stream from the permanent R2 url,
              3. if that refuses too, hand the file to the browser's downloader. */
         const sameOrigin = `/api/media/apk/${encodeURIComponent(app.slug)}.apk`;
+        /* Our own origin is the primary source (no CORS to satisfy, and the same public
+           endpoint the phone's own downloader uses). Resuming therefore continues to
+           work even on a host that refuses cross-origin reads. The R2 url stays as the
+           fallback, where a Range request is possible. */
         const candidates = [];
-        if (resumeFrom > 0 && directApkUrl) candidates.push({ url: directApkUrl, range: true });
         candidates.push({ url: sameOrigin, range: false });
-        if (directApkUrl) candidates.push({ url: directApkUrl, range: false });
+        if (directApkUrl) candidates.push({ url: directApkUrl, range: resumeFrom > 0 });
         let res = null, usedUrl = '';
         let lastErr = null;
         for (const c of candidates) {
@@ -2779,6 +2776,12 @@
           pushProgress(0, true);
         }
         for (;;) {
+          /* Held: wait here without touching the socket. The bar keeps turning, the
+             percentage stays put, and «استئناف» simply lets this loop continue. */
+          while (pauseGate && !cancelRequested) {
+            await new Promise((r) => setTimeout(r, 120));
+          }
+          if (cancelRequested) break;
           const { done: readDone, value } = await reader.read();
           if (readDone) break;
           chunks.push(value);

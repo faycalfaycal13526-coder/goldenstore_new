@@ -95,4 +95,3 @@
     } catch (e) {}
   } catch (e) {}
 })();
-/* loaded as a script; the .css name is only the oldest file every page already asks for */

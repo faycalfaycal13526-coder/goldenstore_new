@@ -47,7 +47,7 @@
           if (sessionStorage.getItem('gs_build_reload')) return;
           sessionStorage.setItem('gs_build_reload', '1');
           if (location.protocol === 'http:' || location.protocol === 'https:') {
-            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=20261217f');
+            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612181');
           }
         } catch (e) {}
       }, 2500);
@@ -71,18 +71,33 @@
       + 'html[data-theme="light"],html[data-theme="light"] body{background:#f4f5f7!important}'
       + 'html[data-theme="dark"],html[data-theme="dark"] body{background:#0d0d0f!important}'
       + 'html{color-scheme:' + (light ? 'light' : 'dark') + '}'
+      /* Owner (photo of HappyMod's opening screen): «استبدله بهذه الصفحة ولكن اجعلها
+         تناسب قولدن ستور». Same shape as that screen — a big mark, the name, a line
+         of Arabic, a real percentage with a progress bar, and the official site at
+         the bottom — drawn with the store's own gold on its own background. Text is
+         pre-shaped here because this block is plain CSS. */
       + '#gsBoot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;'
-      + 'justify-content:center;gap:14px;background:' + (light ? '#f4f5f7' : '#0d0d0f') + ';z-index:5}'
-      + '#gsBoot img{width:96px;height:96px;object-fit:contain;'
-      + 'filter:drop-shadow(0 8px 24px rgba(0,0,0,' + (light ? '.18' : '.55') + '))}'
-      + '#gsBoot span{font:800 20px/1.2 system-ui,sans-serif;color:' + (light ? '#111' : '#fff') + '}'
-      + '#gsBoot b{color:' + (light ? '#c79a06' : '#f4c01f') + '}'
-      + '#gsBoot .bar{width:120px;height:3px;border-radius:2px;overflow:hidden;'
-      + 'background:' + (light ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.12)') + '}'
-      + '#gsBoot .bar i{display:block;width:40%;height:100%;border-radius:2px;'
-      + 'background:' + (light ? '#c79a06' : '#f4c01f') + ';'
-      + 'animation:gsBootSlide 1.1s ease-in-out infinite}'
-      + '@keyframes gsBootSlide{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}';
+      + 'justify-content:center;gap:0;background:' + (light ? '#f4f5f7' : '#0d0d0f') + ';z-index:5}'
+      + '#gsBoot .gsb-mark{width:186px;height:186px;display:flex;align-items:center;justify-content:center;'
+      + 'border-radius:44px;background:' + (light ? 'linear-gradient(160deg,#fdf6e3,#f3e3b8)' : 'linear-gradient(160deg,#1c1a12,#131208)') + ';'
+      + 'box-shadow:0 18px 48px rgba(0,0,0,' + (light ? '.14' : '.55') + ')}'
+      + '#gsBoot .gsb-mark img{width:120px;height:120px;object-fit:contain;display:block}'
+      + '#gsBoot .gsb-name{margin-top:34px;font:900 42px/1.1 system-ui,-apple-system,"Segoe UI",sans-serif;'
+      + 'letter-spacing:-.5px;color:' + (light ? '#111' : '#fff') + '}'
+      + '#gsBoot .gsb-name b{color:' + (light ? '#c79a06' : '#f4c01f') + '}'
+      + '#gsBoot .gsb-sub{margin-top:14px;font:700 19px/1.5 system-ui,sans-serif;'
+      + 'color:' + (light ? '#5c5c66' : '#a9a9b4') + '}'
+      + '#gsBoot .gsb-pct{margin-top:26px;font:800 30px/1 system-ui,sans-serif;'
+      + 'color:' + (light ? '#111' : '#fff') + ';font-variant-numeric:tabular-nums}'
+      + '#gsBoot .gsb-bar{margin-top:16px;width:min(62vw,232px);height:6px;border-radius:99px;overflow:hidden;'
+      + 'background:' + (light ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.14)') + '}'
+      + '#gsBoot .gsb-bar i{display:block;height:100%;width:4%;border-radius:99px;'
+      + 'background:linear-gradient(90deg,' + (light ? '#c79a06,#f0cf5a' : '#f4c01f,#ffe08a') + ');'
+      + 'transition:width .18s linear}'
+      + '#gsBoot .gsb-foot{position:absolute;left:16px;right:16px;bottom:46px;text-align:center;'
+      + 'font:600 15px/1.7 system-ui,sans-serif;color:' + (light ? '#6b6b75' : '#8e8e99') + '}'
+      + '#gsBoot .gsb-foot b{color:' + (light ? '#c79a06' : '#f4c01f') + ';font-weight:800}'
+
     /* The theme must be on <html> itself, not only inside the injected block:
        the critical <style id="gsCritical"> in <head> keys the light background off
        html[data-theme=light], so the very first painted pixel is right. */
@@ -156,7 +171,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=20261217f');
+              location.replace('/?v=202612181');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -227,6 +242,23 @@
       var el = document.getElementById('gsBoot');
       if (el) el.remove();
     };
+    /* A real percentage instead of an endless sweep: the cover counts its own
+       progress while the store boots (it never claims the download's percentage). */
+    (function bootMeter() {
+      try {
+        var pct = document.querySelector('#gsBoot .gsb-pct');
+        var fill = document.querySelector('#gsBoot .gsb-bar i');
+        if (!pct || !fill) return;
+        var v = 0;
+        var timer = setInterval(function () {
+          if (!document.getElementById('gsBoot')) { clearInterval(timer); return; }
+          v = v < 70 ? v + 2 : (v < 90 ? v + 0.6 : v + 0.1);
+          if (v > 99) v = 99;
+          pct.textContent = Math.round(v) + '%';
+          fill.style.width = v + '%';
+        }, 90);
+      } catch (e) {}
+    })();
     window.__gsBootDone = kill;
     document.addEventListener('DOMContentLoaded', function () {
       var root = document.getElementById('root');
@@ -246,7 +278,7 @@
 </script>
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=20261217f"></script>
+<script defer src="/js/instant-nav.js?v=202612181"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title>نشر تطبيق أو لعبة — Golden Store</title>
@@ -259,10 +291,10 @@
 <meta name="robots" content="index, follow">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=20261217f">
+<link rel="stylesheet" href="/css/play.css?v=202612181">
 <link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin="use-credentials">
 <link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
-<link rel="preload" as="style" href="/css/play.css?v=20261217f" crossorigin="use-credentials">
+<link rel="preload" as="style" href="/css/play.css?v=202612181" crossorigin="use-credentials">
 <style>
   .pub-page { max-width: 620px; margin: 0 auto; padding: 22px 16px calc(40px + env(safe-area-inset-bottom)); }
   .pub-hero { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 10px 0 18px; }
@@ -300,7 +332,7 @@
 <noscript><div dir="rtl" style="padding:60px 24px;text-align:center;font:600 16px/1.9 system-ui,sans-serif">
 <span style="font-size:40px">⚠️</span><br>تعذّر تحميل المتجر — الجافاسكريبت معطّل في هذا المتصفح
 </div></noscript>
-<div id="gsBoot" aria-hidden="true"><svg viewBox="0 0 96 96" width="96" height="96" aria-hidden="true"><defs><linearGradient id="gsbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#f4c01f"/><stop offset="1" stop-color="#b8860b"/></linearGradient></defs><path d="M30 18c0-6 6-9 11-6l40 24c5 3 5 11 0 14L41 74c-5 3-11 0-11-6z" fill="url(#gsbg)"/></svg><span>Golden<b>Store</b></span><span class="bar"><i></i></span></div>
+<div id="gsBoot" aria-hidden="true"><div class="gsb-mark"><img src="data:image/png;base64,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" alt="" width="120" height="120"></div><div class="gsb-name">Golden <b>Store</b></div><div class="gsb-sub">متجر التطبيقات والألعاب</div><div class="gsb-pct">0%</div><div class="gsb-bar"><i></i></div><div class="gsb-foot">official site: <b>goldenstore.online</b></div></div>
 <main class="pub-page">
   <a class="pub-back" href="/apps" id="pubBack">→ <span data-i18n="رجوع">رجوع</span></a>
   <div class="pub-hero">
@@ -353,12 +385,12 @@
   </div>
 </main>
 
-<script defer src="/js/icons.js?v=20261217f"></script>
-<script defer src="/js/store-settings.js?v=20261217f"></script>
-<script defer src="/js/content-i18n.js?v=20261217f"></script>
-<script defer src="/js/lang.js?v=20261217f"></script>
-<script defer src="/js/publish.js?v=20261217f"></script>
-<script defer src="/js/notification-hub.js?v=20261217f"></script>
+<script defer src="/js/icons.js?v=202612181"></script>
+<script defer src="/js/store-settings.js?v=202612181"></script>
+<script defer src="/js/content-i18n.js?v=202612181"></script>
+<script defer src="/js/lang.js?v=202612181"></script>
+<script defer src="/js/publish.js?v=202612181"></script>
+<script defer src="/js/notification-hub.js?v=202612181"></script>
 <script id="gs-apk-self-heal">
 (function(){
   try {

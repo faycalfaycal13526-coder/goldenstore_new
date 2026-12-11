@@ -2080,6 +2080,21 @@
         else if (!creepTimer) startCreep(displayedProgress);
         return;
       }
+      if (status === 'paused') {
+        /* The Android downloader held the transfer itself: the socket is closed and the
+           bytes are kept, so «استئناف» continues from that offset. Show the same held
+           state the user asked for. */
+        if (cancelRequested) return;
+        pausedFromNative = true;
+        pauseRequested = true;
+        const shownP = normProgress(progress) >= 0 ? normProgress(progress) : displayedProgress;
+        setIconRing(iconHostNode(), shownP, 'paused');
+        setDlbar('paused');
+        btn.classList.add('installing');
+        btn.disabled = true;
+        try { S.updateActiveDownloadProgress(app.slug, shownP); } catch (e) {}
+        return;
+      }
       if (status === 'downloaded') {
         stopCreep();
         updateFlowActive = false;
@@ -2532,7 +2547,14 @@
          promise never resolved, so the transfer never began. A 401 from the server is
          still handled below, after a real request has been made. */
 
-      if (isNativeApp()) {
+      /* The installed app must use the ANDROID DOWNLOADER, not a stream in the page.
+         isNativeApp() is false inside this WebView (no Capacitor runtime), so the old
+         guard sent the APK down the web path: the page fetched the whole file itself,
+         its own pause only stalled that fetch, and «استئناف» then revealed that the
+         downloader's transfer had kept running all along. GSAndroid owns the socket, so
+         it owns pause/resume too. */
+      if (isNativeApp() || (S.isNativeShell && S.isNativeShell() && window.GSAndroid
+          && typeof window.GSAndroid.downloadApk === 'function')) {
         // Native bridge is keyed by slug too; starting this game/app does not
         // cancel any other in-flight download (unlimited concurrency).
         const apiBase = (S.apiBaseUrl && S.apiBaseUrl()) || '';

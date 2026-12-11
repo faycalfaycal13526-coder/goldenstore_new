@@ -580,7 +580,10 @@ function featureSlide(a) {
   const slide = el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'fc-slide' });
   const media = el('div', { class: 'fc-media' });
   if (a.feature_url) {
-    media.append(el('img', { fetchpriority: 'low', decoding: 'async',  src: a.feature_url, alt: appName(a), loading: 'lazy', decoding: 'async', class: 'fc-media-img' }));
+    /* The hero picture is the first thing anyone looks at: it must NOT be deferred
+       (it used to carry loading="lazy" AND fetchpriority="low", so on a weak line the
+       card sat as an empty dark box). Icons around it stay lazy. */
+    media.append(el('img', { fetchpriority: 'high', decoding: 'async', src: a.feature_url, alt: appName(a), class: 'fc-media-img' }));
   } else {
     media.classList.add('fc-media-fallback');
     media.append(a.icon_url

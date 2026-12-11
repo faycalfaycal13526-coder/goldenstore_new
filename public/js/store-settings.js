@@ -585,6 +585,48 @@
     });
   }
 
+  /* ── The settings also live on the phone ─────────────────────────────────────
+   * Owner: «الأنترنات عندي ضعيف». This file is what decides the theme, the store
+   * name and whether the store is open at all, and it asked the network for it on
+   * EVERY page load (`?_=Date.now()`, no-store) before anything could be applied.
+   * On a weak line that is seconds of unstyled/blank-looking first paint.
+   *
+   * The last good answer is now stored and applied in the same frame, then the
+   * real request refreshes it in the background. A change the owner makes in the
+   * console still lands on the next page load — the copy is shown first and
+   * replaced a moment later, never the other way round. */
+  var SETTINGS_COPY_KEY = 'gs_settings_copy_v1';
+  var SETTINGS_COPY_MAX_AGE = 24 * 60 * 60 * 1000;
+  function readCopy() {
+    try {
+      var raw = localStorage.getItem(SETTINGS_COPY_KEY);
+      if (!raw) return null;
+      var box = JSON.parse(raw);
+      if (!box || !box.d || !box.d.settings) return null;
+      if (Date.now() - (Number(box.at) || 0) > SETTINGS_COPY_MAX_AGE) return null;
+      return box.d;
+    } catch (e) { return null; }
+  }
+  function writeCopy(d) {
+    try {
+      if (d && d.settings) localStorage.setItem(SETTINGS_COPY_KEY, JSON.stringify({ at: Date.now(), d: d }));
+    } catch (e) {}
+  }
+  function applyWhenReady() {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () { try { apply(); } catch (e) {} }, { once: true });
+    } else {
+      try { apply(); } catch (e) {}
+    }
+  }
+  var cachedCopy = readCopy();
+  if (cachedCopy) {
+    values = cachedCopy.settings || {};
+    meta = cachedCopy;
+    fetchedAt = Date.now();
+    applyWhenReady();
+  }
+
   function load() {
     if (!pending) {
       var urls = settingsUrls();
@@ -599,6 +641,9 @@
           values = (d && d.settings) || {};
           meta = d || {};
           fetchedAt = Date.now();
+          // Refresh the copy only from a REAL answer: a failed request must never
+          // erase the settings the phone already knows.
+          if (d && d.settings) writeCopy(d);
         })
         .catch(function () { values = {}; meta = {}; fetchedAt = Date.now(); })
         .then(function () {

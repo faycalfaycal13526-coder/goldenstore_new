@@ -1469,7 +1469,10 @@
     function setProgress(ratio) {
       const v = normProgress(ratio);
       if (v < 0) return;
-      setIconRing(iconHostNode(), Math.max(displayedProgress, v), 'downloading');
+      /* Never repaint the icon as «downloading» while the owner has it held. */
+      if (!pauseRequested && dlbarState !== 'paused') {
+        setIconRing(iconHostNode(), Math.max(displayedProgress, v), 'downloading');
+      }
       // Monotonic: a late/partial bridge value (0.02 after 0.60) can no longer
       // drag the bar back or scramble the number.
       displayedProgress = Math.max(displayedProgress, v);

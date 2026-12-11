@@ -5,7 +5,7 @@
 <style>/* Cairo 800, inlined for the cover: a <link> cannot be relied on in the very first
    frame, and this screen must be right before anything else loads. */
 .gsb-name,.gsb-sub,.gsb-pct,.gsb-foot{font-family:"GSBoot",system-ui,-apple-system,"Segoe UI",sans-serif !important}</style>
-<link rel="stylesheet" href="/css/boot-font.css?v=202612191">
+<link rel="stylesheet" href="/css/boot-font.css?v=202612192">
 <script>
 /* First-paint boot — inline, no network, no scripts.
    Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
@@ -45,16 +45,21 @@
           if (empty && window.Store && window.Store.renderEmergencyCatalogue) window.Store.renderEmergencyCatalogue();
         } catch (e) {}
       });
-      setTimeout(function () {
-        try {
-          if (window.__gsBuild) return;
-          if (sessionStorage.getItem('gs_build_reload')) return;
-          sessionStorage.setItem('gs_build_reload', '1');
-          if (location.protocol === 'http:' || location.protocol === 'https:') {
-            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612191');
-          }
-        } catch (e) {}
-      }, 2500);
+      /* This page does not load js/store.js, so `window.__gsBuild` can never
+         appear here. The old test reloaded such a page over and over — that was
+         the owner's flickering «صفحة تحميل جولدن ستور ترجف كأنها تحمّل باستمرار». */
+      if (document.querySelector('script[src*="/js/store.js"]')) {
+        setTimeout(function () {
+          try {
+            if (window.__gsBuild) return;
+            if (sessionStorage.getItem('gs_build_reload')) return;
+            sessionStorage.setItem('gs_build_reload', '1');
+            if (location.protocol === 'http:' || location.protocol === 'https:') {
+              location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612192');
+            }
+          } catch (e) {}
+        }, 2500);
+      }
       Object.keys(sessionStorage).forEach(function (k) {
         if (k.indexOf('gs_page_') === 0) sessionStorage.removeItem(k);
       });
@@ -177,7 +182,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=202612191');
+              location.replace('/?v=202612192');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -459,7 +464,7 @@
 
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=202612191"></script>
+<script defer src="/js/instant-nav.js?v=202612192"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title data-i18n="تحميل Golden Store — أحدث إصدار">تحميل Golden Store — أحدث إصدار</title>
@@ -1010,11 +1015,11 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   </div>
 </footer>
 
-<script defer src="/js/icons.js?v=202612191"></script>
-<script defer src="/js/store-settings.js?v=202612191"></script>
-  <script defer src="/js/content-i18n.js?v=202612191"></script>
-  <script defer src="/js/lang.js?v=202612191"></script>
-<script defer src="/js/download.js?v=202612191"></script>
-  <script defer src="/js/notification-hub.js?v=202612191"></script>
+<script defer src="/js/icons.js?v=202612192"></script>
+<script defer src="/js/store-settings.js?v=202612192"></script>
+  <script defer src="/js/content-i18n.js?v=202612192"></script>
+  <script defer src="/js/lang.js?v=202612192"></script>
+<script defer src="/js/download.js?v=202612192"></script>
+  <script defer src="/js/notification-hub.js?v=202612192"></script>
 </body>
 </html>

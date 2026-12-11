@@ -1114,6 +1114,16 @@
   }
 
   /* One entry point, also reachable from the page's own console for verification. */
+  window.__gsRingDone = function () {
+    try {
+      setIconRing(document.querySelector('.d-head .d-icon'), 0, 'idle');
+      arcTarget = 0; arcShown = 0; arcSpinning = false;
+      const ttl = document.querySelector('.d-head .d-titles');
+      const st = ttl && ttl.querySelector('.d-dl-status');
+      if (st) st.remove();
+      return true;
+    } catch (e) { return false; }
+  };
   window.__gsRing = function (ratio, state) {
     try { setIconRing(document.querySelector('.d-head .d-icon'), ratio, state); return true; } catch (e) { return false; }
   };
@@ -1166,7 +1176,9 @@
     const v = Math.max(0, Math.min(1, Number(ratio) || 0));
     setArcState(host, state || (v > 0 && v < 1 ? 'downloading' : 'idle'));
     const held = state === 'paused';
+    const done = state === 'idle' || state === 'ready' || !state;
     arcSpinning = held;
+    if (done) { arcTarget = 0; arcShown = 0; arcSpinPos = 0; }
     if (!held) arcTarget = Math.max(arcTarget, v);
     else arcTarget = arcShown;
     ensureArcTimer();
@@ -2037,7 +2049,14 @@
         btn.classList.remove('installing');
         btn.disabled = false;
         label.textContent = t('جاهز للتثبيت');
-        setIconRing(iconHostNode(), 1, 'ready');
+        /* Owner (11 Dec): «عند انتهاء التنزيل يعود اللوڨو طبيعي بدون تلك الدائرة». The ring
+           shows only while a transfer exists; the moment the file is complete it is gone
+           and the logo is exactly as it is on a fresh page. */
+        setIconRing(iconHostNode(), 0, 'idle');
+        arcTarget = 0; arcShown = 0; arcSpinning = false;
+        const _titles = document.querySelector('.d-head .d-titles');
+        const _status = _titles && _titles.querySelector('.d-dl-status');
+        if (_status) _status.remove();
         setDlbar(null);
         S.removeActiveDownload(app.slug);
         S.addToDownloadHistory(app);

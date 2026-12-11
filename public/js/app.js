@@ -1206,7 +1206,8 @@
     function startRingSpin() {
       if (!RING_SELF_DRIVEN || ringSpin) return;
       ringSpin = setInterval(() => {
-        if (dlbarState !== 'running') { stopRingSpin(); return; }
+        /* Deliberately NOT tied to 'running': a held download keeps its arc turning
+           (owner's request) — only the number under the name stops. */
         const h = iconHostNode();
         if (!h) return;
         const svg = h.querySelector('.d-ring');

@@ -6,9 +6,9 @@
    frame, and this screen must be right before anything else loads. */
 .gsb-name,.gsb-sub,.gsb-pct,.gsb-foot{font-family:"GSBoot",system-ui,-apple-system,"Segoe UI",sans-serif !important}</style>
 <link rel="preload" href="/fonts/tajawal-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/tail-font.css?v=202612205">
+  <link rel="stylesheet" href="/css/tail-font.css?v=202612206">
   <link rel="preload" href="/fonts/gsboot-800-1.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/boot-font.css?v=202612205">
+  <link rel="stylesheet" href="/css/boot-font.css?v=202612206">
 <script>
 /* First-paint boot — inline, no network, no scripts.
    Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
@@ -58,7 +58,7 @@
             if (sessionStorage.getItem('gs_build_reload')) return;
             sessionStorage.setItem('gs_build_reload', '1');
             if (location.protocol === 'http:' || location.protocol === 'https:') {
-              location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612205');
+              location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612206');
             }
           } catch (e) {}
         }, 2500);
@@ -178,7 +178,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=202612205');
+              location.replace('/?v=202612206');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -287,8 +287,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="dns-prefetch" href="https://www.gstatic.com">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="preload" href="/css/play.css?v=202612205" as="style">
-  <link rel="stylesheet" href="/css/play.css?v=202612205">
+<link rel="preload" href="/css/play.css?v=202612206" as="style">
+  <link rel="stylesheet" href="/css/play.css?v=202612206">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -316,7 +316,7 @@
   } catch (e) {}
 })();
 </script>
-<script src="/js/app-repair.js?v=202612205"></script>
+<script src="/js/app-repair.js?v=202612206"></script>
   </head>
 <body data-page="login">
 <noscript><div dir="rtl" style="padding:60px 24px;text-align:center;font:600 16px/1.9 system-ui,sans-serif">
@@ -425,14 +425,14 @@
   <script data-gs-late data-src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script data-gs-late data-src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script data-gs-late data-src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script defer src="/js/icons.js?v=202612205"></script>
-  <script defer src="/js/store-settings.js?v=202612205"></script>
-  <script defer src="/js/lang.js?v=202612205"></script>
-  <script defer src="/js/legal.js?v=202612205"></script>
-  <script defer src="/js/firebase-auth.js?v=202612205"></script>
-  <script defer src="/js/notifications.js?v=202612205"></script>
-  <script defer src="/js/login.js?v=202612205"></script>
-  <script defer src="/js/notification-hub.js?v=202612205"></script>
-<script defer src="/js/instant-nav.js?v=202612205"></script>
+  <script defer src="/js/icons.js?v=202612206"></script>
+  <script defer src="/js/store-settings.js?v=202612206"></script>
+  <script defer src="/js/lang.js?v=202612206"></script>
+  <script defer src="/js/legal.js?v=202612206"></script>
+  <script defer src="/js/firebase-auth.js?v=202612206"></script>
+  <script defer src="/js/notifications.js?v=202612206"></script>
+  <script defer src="/js/login.js?v=202612206"></script>
+  <script defer src="/js/notification-hub.js?v=202612206"></script>
+<script defer src="/js/instant-nav.js?v=202612206"></script>
 </body>
 </html>

@@ -103,28 +103,33 @@
     } catch (e) {}
   } catch (e) {}
 
-    /* The heavy third-party scripts are placeholders now (`data-src`, no fetch by
-     * the parser). They are fetched only after the first screen is up, and the
-     * store itself is never held back by them. */
-    (function loadLate() {
-      var run = function () {
-        var nodes = document.querySelectorAll('script[data-gs-late][data-src]');
-        for (var i = 0; i < nodes.length; i++) {
-          (function (node) {
-            if (node.getAttribute('data-src-loaded')) return;
-            node.setAttribute('data-src-loaded', '1');
-            var s = document.createElement('script');
-            s.src = node.getAttribute('data-src');
-            s.async = false;
-            s.onload = function () {
-              document.dispatchEvent(new CustomEvent('gs:firebase-ready', { detail: { src: s.src } }));
-            };
-            document.head.appendChild(s);
-          })(nodes[i]);
-        }
-      };
-      window.__gsLoadFirebase = run;
-      if (document.readyState === 'complete') setTimeout(run, 1500);
-      else window.addEventListener('load', function () { setTimeout(run, 1500); });
-    })();
+})();
+
+/* Runs on every page (inside the app AND on the website): the heavy third-party
+   scripts are placeholders now and are fetched only after the first screen. */
+(function () {
+  /* The heavy third-party scripts are placeholders now (`data-src`, no fetch by
+   * the parser). They are fetched only after the first screen is up, and the
+   * store itself is never held back by them. */
+  (function loadLate() {
+    var run = function () {
+      var nodes = document.querySelectorAll('script[data-gs-late][data-src]');
+      for (var i = 0; i < nodes.length; i++) {
+        (function (node) {
+          if (node.getAttribute('data-src-loaded')) return;
+          node.setAttribute('data-src-loaded', '1');
+          var s = document.createElement('script');
+          s.src = node.getAttribute('data-src');
+          s.async = false;
+          s.onload = function () {
+            document.dispatchEvent(new CustomEvent('gs:firebase-ready', { detail: { src: s.src } }));
+          };
+          document.head.appendChild(s);
+        })(nodes[i]);
+      }
+    };
+    window.__gsLoadFirebase = run;
+    if (document.readyState === 'complete') setTimeout(run, 1500);
+    else window.addEventListener('load', function () { setTimeout(run, 1500); });
+  })();
 })();

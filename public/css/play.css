@@ -5002,13 +5002,18 @@ a.tab.active { text-decoration: none; }
 /* Idle: the logo is exactly what it always was — its own rounded square, normal size,
    no frame, no ring. (Owner: «قبل التنزيل يكون لوڨو اللعبة بدون دائرة عادي ويكون بحجمه
    الطبيعي».) The circular frame and the ring exist ONLY while a file is transferring. */
+/* No plate behind the logo (owner: «يوجد شيء خلف اللوڨو احذفه»): the frame is invisible —
+   no background, no shadow, no inner outline — so only the artwork is seen, plus the
+   thin progress line while a file transfers. */
 .d-icon {
   position: relative; overflow: visible;
   width: 72px; height: 72px;
   border-radius: 18px;
-  background: var(--surface-2);
+  background: none;
+  box-shadow: none;
   display: flex; align-items: center; justify-content: center;
 }
+.d-icon.is-zoomable::after { box-shadow: none; }
 .d-icon img,
 .d-icon .icon {
   width: 100%; height: 100%;

@@ -6,8 +6,9 @@
    frame, and this screen must be right before anything else loads. */
 .gsb-name,.gsb-sub,.gsb-pct,.gsb-foot{font-family:"GSBoot",system-ui,-apple-system,"Segoe UI",sans-serif !important}</style>
 <link rel="preload" href="/fonts/tajawal-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/tail-font.css?v=202612204">
-  <link rel="stylesheet" href="/css/boot-font.css?v=202612204">
+  <link rel="stylesheet" href="/css/tail-font.css?v=202612205">
+  <link rel="preload" href="/fonts/gsboot-800-1.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/boot-font.css?v=202612205">
 <script>
 /* First-paint boot — inline, no network, no scripts.
    Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
@@ -57,7 +58,7 @@
             if (sessionStorage.getItem('gs_build_reload')) return;
             sessionStorage.setItem('gs_build_reload', '1');
             if (location.protocol === 'http:' || location.protocol === 'https:') {
-              location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612204');
+              location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612205');
             }
           } catch (e) {}
         }, 2500);
@@ -182,7 +183,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=202612204');
+              location.replace('/?v=202612205');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -280,12 +281,12 @@
 
 
 
-<script defer src="/js/icons.js?v=202612204"></script>
-<script defer src="/js/store-settings.js?v=202612204"></script>
-<script defer src="/js/lang.js?v=202612204"></script>
-  <script src="/js/app-repair.js?v=202612204"></script>
+<script defer src="/js/icons.js?v=202612205"></script>
+<script defer src="/js/store-settings.js?v=202612205"></script>
+<script defer src="/js/lang.js?v=202612205"></script>
+  <script src="/js/app-repair.js?v=202612205"></script>
   <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=202612204"></script>
+<script defer src="/js/instant-nav.js?v=202612205"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title>
@@ -294,10 +295,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="dns-prefetch" href="https://www.gstatic.com">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=202612204">
+<link rel="stylesheet" href="/css/play.css?v=202612205">
 <link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin="use-credentials">
 <link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
-<link rel="preload" as="style" href="/css/play.css?v=202612204" crossorigin="use-credentials">
+<link rel="preload" as="style" href="/css/play.css?v=202612205" crossorigin="use-credentials">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -341,6 +342,6 @@
       </div>
     </div>
   </div>
-  <script defer src="/js/notification-hub.js?v=202612204"></script>
+  <script defer src="/js/notification-hub.js?v=202612205"></script>
 </body>
 </html>

@@ -47,7 +47,7 @@
           if (sessionStorage.getItem('gs_build_reload')) return;
           sessionStorage.setItem('gs_build_reload', '1');
           if (location.protocol === 'http:' || location.protocol === 'https:') {
-            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612184');
+            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612185');
           }
         } catch (e) {}
       }, 2500);
@@ -77,7 +77,9 @@
          the bottom — drawn with the store's own gold on its own background. Text is
          pre-shaped here because this block is plain CSS. */
       + '#gsBoot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;'
-      + 'justify-content:center;gap:0;background:' + (light ? '#f4f5f7' : '#0d0d0f') + ';z-index:3000}'
+      + 'justify-content:center;gap:0;background:' + (light ? '#f4f5f7' : '#0d0d0f') + ';z-index:3000;'
+      + 'transition:opacity .28s ease}'
+      + '#gsBoot.gsb-out{opacity:0;pointer-events:none}'
       + '#gsBoot .gsb-mark{width:186px;height:186px;display:flex;align-items:center;justify-content:center;'
       + 'border-radius:44px;background:' + (light ? 'linear-gradient(160deg,#fdf6e3,#f3e3b8)' : 'linear-gradient(160deg,#1c1a12,#131208)') + ';'
       + 'box-shadow:0 18px 48px rgba(0,0,0,' + (light ? '.14' : '.55') + ')}'
@@ -166,7 +168,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=202612184');
+              location.replace('/?v=202612185');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -176,7 +178,7 @@
       var notice = function () {
         try {
           /* The error belongs ON TOP of the branded screen, not behind it. */
-          kill();
+          kill(true);
           var root = document.getElementById('root');
           if (!root) return;
           var stillSkeleton = !!root.querySelector('.sk, .sk-card, .sk-static');
@@ -242,10 +244,32 @@
         } catch (e) {}
       });
     });
-    // any real content removes it
-    var kill = function () {
+    /* Owner: «اجعل الصفحة تظهر مدة كي يراها الناس». The cover used to leave the instant
+       the store drew (or after a fixed 2.5 s), so on a fast network it flashed past.
+       It now stays for MIN_VISIBLE ms from the first byte and then fades out — long
+       enough to be read, short enough never to feel like a wait. `force` is used by
+       the failure paths, which must not be delayed by this. */
+    var MIN_VISIBLE = 2200;
+    var bootStart = Date.now();
+    var bootKilled = false;
+    var kill = function (force) {
+      if (bootKilled) return;
+      bootKilled = true;
       var el = document.getElementById('gsBoot');
-      if (el) el.remove();
+      if (!el) return;
+      try {
+        var pct = el.querySelector('.gsb-pct');
+        var fill = el.querySelector('.gsb-bar i');
+        if (pct) pct.textContent = '100%';
+        if (fill) fill.style.width = '100%';
+      } catch (e) {}
+      var wait = force ? 0 : Math.max(0, MIN_VISIBLE - (Date.now() - bootStart));
+      setTimeout(function () {
+        try {
+          el.classList.add('gsb-out');
+          setTimeout(function () { if (el.parentNode) el.remove(); }, 280);
+        } catch (e) { if (el.parentNode) el.remove(); }
+      }, wait);
     };
     /* A real percentage instead of an endless sweep: the cover counts its own
        progress while the store boots (it never claims the download's percentage). */
@@ -299,7 +323,7 @@
          leave the skeleton alone on a black page. */
       /* Hard cap: a page that has drawn NOTHING for 25 s is a failed page, and the
          branded screen must not be the thing that hides the error from the owner. */
-      setTimeout(function () { kill(); mo.disconnect(); }, 25000);
+      setTimeout(function () { kill(true); mo.disconnect(); }, 25000);
     });
   } catch (e) {}
 })();
@@ -315,7 +339,7 @@
 <link rel="apple-touch-icon" href="/images/logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=202612184">
+<link rel="stylesheet" href="/css/play.css?v=202612185">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -451,15 +475,15 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script defer src="/js/icons.js?v=202612184"></script>
-  <script defer src="/js/store-settings.js?v=202612184"></script>
-  <script defer src="/js/content-i18n.js?v=202612184"></script>
-  <script defer src="/js/lang.js?v=202612184"></script>
-  <script defer src="/js/legal.js?v=202612184"></script>
-  <script defer src="/js/firebase-auth.js?v=202612184"></script>
-  <script defer src="/js/notifications.js?v=202612184"></script>
-  <script defer src="/js/login.js?v=202612184"></script>
-  <script defer src="/js/notification-hub.js?v=202612184"></script>
-<script defer src="/js/instant-nav.js?v=202612184"></script>
+  <script defer src="/js/icons.js?v=202612185"></script>
+  <script defer src="/js/store-settings.js?v=202612185"></script>
+  <script defer src="/js/content-i18n.js?v=202612185"></script>
+  <script defer src="/js/lang.js?v=202612185"></script>
+  <script defer src="/js/legal.js?v=202612185"></script>
+  <script defer src="/js/firebase-auth.js?v=202612185"></script>
+  <script defer src="/js/notifications.js?v=202612185"></script>
+  <script defer src="/js/login.js?v=202612185"></script>
+  <script defer src="/js/notification-hub.js?v=202612185"></script>
+<script defer src="/js/instant-nav.js?v=202612185"></script>
 </body>
 </html>

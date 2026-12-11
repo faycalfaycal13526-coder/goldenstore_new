@@ -5,7 +5,7 @@
 <style>/* Cairo 800, inlined for the cover: a <link> cannot be relied on in the very first
    frame, and this screen must be right before anything else loads. */
 .gsb-name,.gsb-sub,.gsb-pct,.gsb-foot{font-family:"GSBoot",system-ui,-apple-system,"Segoe UI",sans-serif !important}</style>
-<link rel="stylesheet" href="/css/boot-font.css?v=202612192">
+<link rel="stylesheet" href="/css/boot-font.css?v=202612193">
 <script>
 /* First-paint boot — inline, no network, no scripts.
    Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
@@ -55,7 +55,7 @@
             if (sessionStorage.getItem('gs_build_reload')) return;
             sessionStorage.setItem('gs_build_reload', '1');
             if (location.protocol === 'http:' || location.protocol === 'https:') {
-              location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612192');
+              location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612193');
             }
           } catch (e) {}
         }, 2500);
@@ -74,6 +74,9 @@
        the page paints its own frame (top bar + skeleton) the moment play.css arrives,
        and the thin gold loading line replaces the cover. */
     var isDownloadPage = true;
+    /* Set by the page's own script once it has drawn its frame — the signal that this
+       document is healthy and must not reload itself. */
+    window.__gsDownloadPageReady = window.__gsDownloadPageReady || false;
     var css = document.createElement('style');
     css.id = 'gs-boot';
     css.textContent =
@@ -131,13 +134,18 @@
       var dropBar = function () { var b = document.getElementById('gs-progress'); if (b) b.remove(); };
       setTimeout(dropBar, 9000);
       window.addEventListener('load', function () { setTimeout(dropBar, 400); });
+      /* This page does NOT load js/store.js (it was removed on purpose: «احذف هذه في
+         صفحة التحميل»), so `window.Store` can never appear here. The old test therefore
+         re-loaded the page every 3.5 s, for ever — the owner's «الصفحة ترجف كأنها تحمّل
+         باستمرار». One reload, and only when the page's own bundle is genuinely missing. */
       setTimeout(function () {
         try {
-          if (window.Store) return;
-          if (window.__gsReloadOnce && !window.__gsReloadOnce('gs_reloaded')) return;
+          if (window.__gsDownloadPageReady || window.__gsBuild) return;
+          if (sessionStorage.getItem('gs_dl_reloaded')) return;
+          sessionStorage.setItem('gs_dl_reloaded', '1');
           location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'r=' + Date.now());
         } catch (e) {}
-      }, 3500);
+      }, 6000);
     }
     /* Watchdog — owner's 20:43 photo: a completely white window in the APK.
        The colours now live in the document itself (see gsCritical above), so it
@@ -182,7 +190,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=202612192');
+              location.replace('/?v=202612193');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -341,6 +349,8 @@
     });
   } catch (e) {}
 })();
+
+    document.addEventListener('DOMContentLoaded', function () { window.__gsDownloadPageReady = true; });
 </script>
 <script>
 /* ── LAST-RESORT WHITE-SCREEN PANEL ───────────────────────────────────────────
@@ -464,7 +474,7 @@
 
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=202612192"></script>
+<script defer src="/js/instant-nav.js?v=202612193"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title data-i18n="تحميل Golden Store — أحدث إصدار">تحميل Golden Store — أحدث إصدار</title>
@@ -1015,11 +1025,11 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   </div>
 </footer>
 
-<script defer src="/js/icons.js?v=202612192"></script>
-<script defer src="/js/store-settings.js?v=202612192"></script>
-  <script defer src="/js/content-i18n.js?v=202612192"></script>
-  <script defer src="/js/lang.js?v=202612192"></script>
-<script defer src="/js/download.js?v=202612192"></script>
-  <script defer src="/js/notification-hub.js?v=202612192"></script>
+<script defer src="/js/icons.js?v=202612193"></script>
+<script defer src="/js/store-settings.js?v=202612193"></script>
+  <script defer src="/js/content-i18n.js?v=202612193"></script>
+  <script defer src="/js/lang.js?v=202612193"></script>
+<script defer src="/js/download.js?v=202612193"></script>
+  <script defer src="/js/notification-hub.js?v=202612193"></script>
 </body>
 </html>

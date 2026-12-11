@@ -5,7 +5,7 @@
 <style>/* Cairo 800, inlined for the cover: a <link> cannot be relied on in the very first
    frame, and this screen must be right before anything else loads. */
 .gsb-name,.gsb-sub,.gsb-pct,.gsb-foot{font-family:"GSBoot",system-ui,-apple-system,"Segoe UI",sans-serif !important}</style>
-<link rel="stylesheet" href="/css/boot-font.css?v=202612189">
+<link rel="stylesheet" href="/css/boot-font.css?v=202612190">
 <script>
 /* First-paint boot — inline, no network, no scripts.
    Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
@@ -51,7 +51,7 @@
           if (sessionStorage.getItem('gs_build_reload')) return;
           sessionStorage.setItem('gs_build_reload', '1');
           if (location.protocol === 'http:' || location.protocol === 'https:') {
-            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612189');
+            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612190');
           }
         } catch (e) {}
       }, 2500);
@@ -171,7 +171,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=202612189');
+              location.replace('/?v=202612190');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -331,6 +331,81 @@
   } catch (e) {}
 })();
 </script>
+<script>
+/* ── WHITE-SCREEN GUARD ──────────────────────────────────────────────────────
+   Owner, three times: «أواجه مشكلة عند الدخول إلى المتجر، دائماً أجد شاشة بيضاء»
+   — with good Wi-Fi. A blank page with no explanation is the worst outcome,
+   because it hides its own cause. Dependency-free, placed before any external
+   file: it records script errors, and if nothing real is painted after 12 s it
+   replaces the blank screen with a readable panel (build, URL, network, JS
+   arrival, errors) plus two working buttons. `?diag=1` opens it on demand. */
+(function () {
+  var ERRS = [];
+  window.__gsErrors = ERRS;
+  window.addEventListener('error', function (e) {
+    try {
+      var t = e && e.target;
+      if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) ERRS.push('load:' + String(t.src || t.href).slice(-48));
+      else ERRS.push(String((e && e.message) || 'error').slice(0, 120));
+      if (ERRS.length > 8) ERRS.shift();
+    } catch (x) {}
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    try { ERRS.push('promise:' + String((e.reason && e.reason.message) || e.reason).slice(0, 100)); } catch (x) {}
+  });
+  function painted() {
+    var r = document.getElementById('root');
+    if (!r) return false;
+    return !!r.querySelector('.grid-card, .approw, .applist a, .d-section, .d-hero, .gs-cat-grid,'
+      + ' .dlist a, .empty, .state-empty, .dlm-empty, .gs-settings, h1');
+  }
+  function panel() {
+    if (document.getElementById('gsWhiteGuard')) return;
+    var el = document.createElement('div');
+    el.id = 'gsWhiteGuard';
+    el.setAttribute('dir', 'rtl');
+    el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;'
+      + 'align-items:center;justify-content:center;text-align:center;padding:28px;'
+      + 'background:#0d0d0f;color:#fff';
+    var diag = 'build=' + (window.__gsBuild || 'unknown')
+      + ' · ' + location.host + location.pathname.slice(0, 24)
+      + ' · ' + (navigator.onLine ? 'online' : 'OFFLINE')
+      + ' · js=' + (window.Store ? 'ok' : 'MISSING');
+    el.innerHTML =
+      '<div style="font-size:38px;margin-bottom:6px">\u26A0\uFE0F</div>'
+      + '<div style="font:800 19px/1.6 system-ui,sans-serif;margin-bottom:6px">\u062a\u0639\u0630\u0651\u0631 \u0641\u062a\u062d \u0627\u0644\u0645\u062a\u062c\u0631</div>'
+      + '<div style="font:600 14px/1.7 system-ui,sans-serif;opacity:.75;margin-bottom:14px">'
+      + '\u062a\u062d\u0642\u0651\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u062b\u0645 \u0623\u0639\u062f \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</div>'
+      + '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">'
+      + '<a href="" style="padding:11px 20px;border-radius:999px;background:#f4c01f;color:#1a1500;'
+      + 'text-decoration:none;font:800 15px system-ui">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a>'
+      + '<a href="https://goldenstore.online/?v=' + Date.now() + '" style="padding:11px 20px;border-radius:999px;'
+      + 'background:rgba(255,255,255,.14);color:#fff;text-decoration:none;font:800 15px system-ui">'
+      + '\u0631\u0627\u0628\u0637 \u062c\u062f\u064a\u062f</a></div>'
+      + '<div id="gsWGwhy" style="margin-top:16px;font:600 11px/1.6 ui-monospace,monospace;opacity:.6;'
+      + 'word-break:break-all;max-width:340px"></div>';
+    (document.body || document.documentElement).appendChild(el);
+    var why = el.querySelector('#gsWGwhy');
+    var fill = function () {
+      why.textContent = diag + ' · ' + (ERRS.length ? ERRS.join(' | ') : 'no script errors');
+    };
+    fill();
+    setInterval(fill, 1500);
+  }
+  window.__gsWhiteGuard = panel;
+  function check() {
+    if (painted()) return;
+    var boot = document.getElementById('gsBoot');
+    panel();
+    if (boot) boot.style.display = 'none';
+  }
+  if (/[?&]diag=1/.test(location.search)) {
+    if (document.body) panel(); else document.addEventListener('DOMContentLoaded', panel);
+  }
+  setTimeout(check, 12000);
+})();
+</script>
+
 
 <script>try{var _th=localStorage.getItem("gs_theme")==="light"?"light":"dark";document.documentElement.setAttribute("data-theme",_th);var _lg=localStorage.getItem("gs_lang")||"ar";if(["ar","en","fr","es"].indexOf(_lg)<0)_lg="ar";document.documentElement.lang=_lg;document.documentElement.dir=_lg==="ar"?"rtl":"ltr";}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -342,7 +417,7 @@
 <link rel="apple-touch-icon" href="/images/logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=202612189">
+<link rel="stylesheet" href="/css/play.css?v=202612190">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -478,15 +553,15 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script defer src="/js/icons.js?v=202612189"></script>
-  <script defer src="/js/store-settings.js?v=202612189"></script>
-  <script defer src="/js/content-i18n.js?v=202612189"></script>
-  <script defer src="/js/lang.js?v=202612189"></script>
-  <script defer src="/js/legal.js?v=202612189"></script>
-  <script defer src="/js/firebase-auth.js?v=202612189"></script>
-  <script defer src="/js/notifications.js?v=202612189"></script>
-  <script defer src="/js/login.js?v=202612189"></script>
-  <script defer src="/js/notification-hub.js?v=202612189"></script>
-<script defer src="/js/instant-nav.js?v=202612189"></script>
+  <script defer src="/js/icons.js?v=202612190"></script>
+  <script defer src="/js/store-settings.js?v=202612190"></script>
+  <script defer src="/js/content-i18n.js?v=202612190"></script>
+  <script defer src="/js/lang.js?v=202612190"></script>
+  <script defer src="/js/legal.js?v=202612190"></script>
+  <script defer src="/js/firebase-auth.js?v=202612190"></script>
+  <script defer src="/js/notifications.js?v=202612190"></script>
+  <script defer src="/js/login.js?v=202612190"></script>
+  <script defer src="/js/notification-hub.js?v=202612190"></script>
+<script defer src="/js/instant-nav.js?v=202612190"></script>
 </body>
 </html>

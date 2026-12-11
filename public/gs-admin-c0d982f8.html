@@ -5,7 +5,7 @@
 <style>/* Cairo 800, inlined for the cover: a <link> cannot be relied on in the very first
    frame, and this screen must be right before anything else loads. */
 .gsb-name,.gsb-sub,.gsb-pct,.gsb-foot{font-family:"GSBoot",system-ui,-apple-system,"Segoe UI",sans-serif !important}</style>
-<link rel="stylesheet" href="/css/boot-font.css?v=202612194">
+<link rel="stylesheet" href="/css/boot-font.css?v=202612195">
 <script>
 /* First-paint boot — inline, no network, no scripts.
    Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
@@ -53,7 +53,7 @@
           if (sessionStorage.getItem('gs_build_reload')) return;
           sessionStorage.setItem('gs_build_reload', '1');
           if (location.protocol === 'http:' || location.protocol === 'https:') {
-            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612194');
+            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612195');
           }
         } catch (e) {}
       }, 2500);
@@ -135,15 +135,14 @@
         } catch (e) {}
       }, 3500);
     }
-    /* Watchdog — owner's 20:43 photo: a completely white window in the APK.
-       The colours now live in the document itself (see gsCritical above), so it
-       is no longer possible to paint white. This block only handles a page whose
-       files never arrived:
-         · scripts missing → reload once, silently (see gs-progress block above);
-         · still missing after that reload → a readable notice, never a blank page;
-         · scripts fine but the data hopeless (8s) → the same notice.
-       It must never touch a page that is merely loading its data: the store's own
-       skeleton is a legitimate state on a slow 4G. */
+    /* Owner, twice, with a photo of the panel: «احذف هذه الصفحة». The rescue screens
+       (the old watchdogs, the error notice and the two white-screen guards)
+       are GONE from every page. They were doing more harm than good: on /articles a
+       lazy-loaded stylesheet or an old WebView was enough to cover a page that was
+       already working, and a page that is slow now just looks slow — no panel, no
+       verdict, no buttons. The branded cover, the reload-once self-heal above and the
+       coloured document remain, so nothing can paint a bare white window. If the store
+       cannot boot, the page simply keeps its cover and skeleton. */
     /* Old-bundle rescue. The APK in circulation bundles a copy of store.js from
        before the sign-in-gate fix: with its dead API host it could not read the
        settings, assumed «account required» and put a sign-in wall in front of the
@@ -178,83 +177,13 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=202612194');
+              location.replace('/?v=202612195');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
       }, 3000);
     });
-    document.addEventListener('DOMContentLoaded', function () {
-      var notice = function () {
-        try {
-          /* The error belongs ON TOP of the branded screen, not behind it. */
-          kill(true);
-          var root = document.getElementById('root');
-          if (!root) return;
-          var stillSkeleton = !!root.querySelector('.sk, .sk-card, .sk-static');
-          var empty = root.children.length === 0;
-          if (!stillSkeleton && !empty) return;
-          root.innerHTML = '';
-          var box = document.createElement('div');
-          box.setAttribute('dir', 'rtl');
-          box.style.cssText = 'padding:64px 24px;text-align:center;font:600 16px/1.9 system-ui,sans-serif;color:'
-            + (light ? '#333' : '#ddd');
-          box.innerHTML = '<div style="font-size:44px;margin-bottom:10px">\u26A0\uFE0F</div>'
-            + '<div>\u062a\u0639\u0630\u0651\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u062a\u062c\u0631</div>'
-            + '<div style="opacity:.7;font-size:14px;margin-top:6px">\u062a\u062d\u0642\u0651\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u062b\u0645 \u0623\u0639\u062f \u0641\u062a\u062d \u0627\u0644\u062a\u0637\u0628\u064a\u0642</div>'
-            + '<div style="margin-top:18px"><a href="/" style="color:#c79a06;font-weight:800">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a></div>';
-          root.appendChild(box);
-        } catch (e) {}
-      };
-      /* While the branded cover is up, these watchdogs WAIT: they are for a page that
-         has nothing on it, and the cover is deliberately full of something. Each one
-         starts counting only once the cover is gone. */
-      var whenNoCover = function (fn) {
-        var t = setInterval(function () {
-          if (!document.getElementById('gsBoot')) { clearInterval(t); fn(); }
-        }, 250);
-      };
-      whenNoCover(function () { if (!window.Store) notice(); });
-      /* A grey wall that never resolves is as bad as a white page (owner's 21:01
-         photo). Ten seconds after the document loaded, if the skeleton is still
-         the ONLY thing in #root, the page reloads itself ONCE for that path — the
-         CSS and JS are cached by now, so the second attempt is quick. If that also
-         ends on the skeleton, the notice above appears instead. */
-      whenNoCover(function () {
-        try {
-          var root = document.getElementById('root');
-          if (!root) return;
-          var onlySkeleton = !!root.querySelector('.sk, .sk-card, .sk-static')
-            && !root.querySelector('.grid-card, .approw, .applist a, .d-section, .gs-cat-grid, .d-hero, .empty, .state-empty');
-          if (!onlySkeleton) return;
-          if (window.Store) {
-            /* The scripts are here, so the page is alive and may still draw: a
-               reload could easily land on the same slow request. Add a way out
-               instead of destroying what is on screen. */
-            if (document.getElementById('gsRetryBar')) return;
-            var bar = document.createElement('div');
-            bar.id = 'gsRetryBar';
-            bar.setAttribute('dir', 'rtl');
-            bar.style.cssText = 'position:fixed;left:0;right:0;bottom:78px;z-index:70;margin:0 12px;'
-              + 'padding:12px 14px;border-radius:14px;display:flex;align-items:center;gap:10px;'
-              + 'justify-content:space-between;font:700 14px/1.5 system-ui,sans-serif;'
-              + 'background:' + (light ? '#fff' : '#1b1b1f') + ';color:' + (light ? '#111' : '#fff')
-              + ';box-shadow:0 8px 26px rgba(0,0,0,.28)';
-            bar.innerHTML = '<span>\u0627\u0644\u062a\u062d\u0645\u064a\u0644 \u064a\u0637\u0648\u0644 \u0623\u0643\u062b\u0631 \u0645\u0646 \u0627\u0644\u0645\u0639\u062a\u0627\u062f</span>'
-              + '<a href="" style="padding:8px 16px;border-radius:999px;background:#f4c01f;color:#1a1500;'
-              + 'text-decoration:none;font-weight:800;white-space:nowrap">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a>';
-            document.body.appendChild(bar);
-            return;
-          }
-          /* Files missing on a page that should be static: one silent reload. */
-          var key = 'gs_retry:' + location.pathname + location.search;
-          if (sessionStorage.getItem(key)) { notice(); return; }
-          sessionStorage.setItem(key, '1');
-          location.reload();
-        } catch (e) {}
-      });
-    });
-    /* Owner: «اجعل الصفحة تظهر مدة كي يراها الناس». The cover used to leave the instant
+/* Owner: «اجعل الصفحة تظهر مدة كي يراها الناس». The cover used to leave the instant
        the store drew (or after a fixed 2.5 s), so on a fast network it flashed past.
        It now stays for MIN_VISIBLE ms from the first byte and then fades out — long
        enough to be read, short enough never to feel like a wait. `force` is used by
@@ -340,139 +269,11 @@
   } catch (e) {}
 })();
 </script>
-<script>
-/* ── LAST-RESORT WHITE-SCREEN PANEL ───────────────────────────────────────────
-   The first guard is written in modern JavaScript; a WebView old enough to reject
-   it would show the owner exactly what he keeps reporting: a BLANK page, with the
-   guard itself dead. This block is pure ES5, dependency-free and runs even if every
-   other script is rejected by the parser. Same job: never a silent blank screen. */
-(function () {
-  function painted() {
-    try {
-      var t = (document.body && document.body.innerText) || '';
-      if (t.replace(/\s+/g, '').length > 60) return true;
-    } catch (e) {}
-    var r = document.getElementById('root');
-    if (!r) return false;
-    var sel = '.grid-card, .approw, .applist a, .d-section, .d-hero, .gs-cat-grid,'
-      + ' .dlist a, .empty, .state-empty, .dlm-empty, .gs-settings, h1';
-    try { return !!r.querySelector(sel); } catch (e) { return r.childNodes.length > 1; }
-  }
-  function show() {
-    if (document.getElementById('gsFallback')) return;
-    var el = document.createElement('div');
-    el.id = 'gsFallback';
-    el.setAttribute('dir', 'rtl');
-    el.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:9998;'
-      + 'display:flex;flex-direction:column;align-items:center;justify-content:center;'
-      + 'text-align:center;padding:26px;background:#0d0d0f;color:#fff;'
-      + 'font-family:system-ui,-apple-system,Segoe UI,sans-serif';
-    var errs = (window.__gsErrors && window.__gsErrors.length) ? window.__gsErrors.join(' | ') : 'no errors recorded';
-    el.innerHTML = '<div style="font-size:36px;margin-bottom:8px">\u26A0\uFE0F</div>'
-      + '<div style="font-weight:800;font-size:19px;margin-bottom:6px">'
-      + '\u062a\u0639\u0630\u0651\u0631 \u0641\u062a\u062d \u0627\u0644\u0645\u062a\u062c\u0631</div>'
-      + '<div style="font-size:14px;opacity:.75;margin-bottom:18px">'
-      + '\u0623\u0639\u062f \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629\u060c \u0648\u0625\u0646 \u062a\u0643\u0631\u0631 \u0627\u0644\u062e\u0637\u0623 \u0623\u0631\u0633\u0644 \u0647\u0630\u0647 \u0627\u0644\u0634\u0627\u0634\u0629</div>'
-      + '<a href="" style="padding:12px 22px;border-radius:999px;background:#f4c01f;color:#1a1500;'
-      + 'text-decoration:none;font-weight:800;font-size:15px">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a>'
-      + '<div style="margin-top:16px;font:600 10px/1.6 monospace;opacity:.55;word-break:break-all;max-width:320px">'
-      + 'build=' + (window.__gsBuild || '?') + ' \u00b7 js=' + (window.Store ? 'ok' : 'missing')
-      + ' \u00b7 ' + errs + '</div>';
-    (document.body || document.documentElement).appendChild(el);
-    var boot = document.getElementById('gsBoot');
-    if (boot) boot.style.display = 'none';
-  }
-  function check() { if (!painted()) show(); }
-  setTimeout(check, 14000);
-})();
-</script>
 
-<script>
-/* ── WHITE-SCREEN GUARD ──────────────────────────────────────────────────────
-   Owner, three times: «أواجه مشكلة عند الدخول إلى المتجر، دائماً أجد شاشة بيضاء»
-   — with good Wi-Fi. A blank page with no explanation is the worst outcome,
-   because it hides its own cause. Dependency-free, placed before any external
-   file: it records script errors, and if nothing real is painted after 12 s it
-   replaces the blank screen with a readable panel (build, URL, network, JS
-   arrival, errors) plus two working buttons. `?diag=1` opens it on demand. */
-(function () {
-  var ERRS = [];
-  window.__gsErrors = ERRS;
-  window.addEventListener('error', function (e) {
-    try {
-      var t = e && e.target;
-      if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) ERRS.push('load:' + String(t.src || t.href).slice(-48));
-      else ERRS.push(String((e && e.message) || 'error').slice(0, 120));
-      if (ERRS.length > 8) ERRS.shift();
-    } catch (x) {}
-  }, true);
-  window.addEventListener('unhandledrejection', function (e) {
-    try { ERRS.push('promise:' + String((e.reason && e.reason.message) || e.reason).slice(0, 100)); } catch (x) {}
-  });
-  function painted() {
-    /* Any page that has readable text on it is NOT blank — the guard's only job is to
-       rescue a truly empty screen, never to cover a page that works (it did exactly
-       that on /download, which carries no store bundle by design). */
-    try {
-      if ((document.body.innerText || '').replace(/\s+/g, '').length > 60) return true;
-    } catch (e) {}
-    var r = document.getElementById('root');
-    if (!r) return false;
-    return !!r.querySelector('.grid-card, .approw, .applist a, .d-section, .d-hero, .gs-cat-grid,'
-      + ' .dlist a, .empty, .state-empty, .dlm-empty, .gs-settings, h1');
-  }
-  function panel() {
-    if (document.getElementById('gsWhiteGuard')) return;
-    var el = document.createElement('div');
-    el.id = 'gsWhiteGuard';
-    el.setAttribute('dir', 'rtl');
-    el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;'
-      + 'align-items:center;justify-content:center;text-align:center;padding:28px;'
-      + 'background:#0d0d0f;color:#fff';
-    var diag = 'build=' + (window.__gsBuild || 'unknown')
-      + ' · ' + location.host + location.pathname.slice(0, 24)
-      + ' · ' + (navigator.onLine ? 'online' : 'OFFLINE')
-      + ' · js=' + (window.Store ? 'ok' : 'MISSING');
-    el.innerHTML =
-      '<div style="font-size:38px;margin-bottom:6px">\u26A0\uFE0F</div>'
-      + '<div style="font:800 19px/1.6 system-ui,sans-serif;margin-bottom:6px">\u062a\u0639\u0630\u0651\u0631 \u0641\u062a\u062d \u0627\u0644\u0645\u062a\u062c\u0631</div>'
-      + '<div style="font:600 14px/1.7 system-ui,sans-serif;opacity:.75;margin-bottom:14px">'
-      + '\u062a\u062d\u0642\u0651\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u062b\u0645 \u0623\u0639\u062f \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</div>'
-      + '<div style="font:700 11px/1.6 ui-monospace,monospace;opacity:.45;margin-top:10px">build '
-      + (window.__gsBuild ? String(window.__gsBuild) : '?') + ' \u00b7 ' + location.host + '</div>'
-      + '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">'
-      + '<a href="" style="padding:11px 20px;border-radius:999px;background:#f4c01f;color:#1a1500;'
-      + 'text-decoration:none;font:800 15px system-ui">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a>'
-      + '<a href="https://goldenstore.online/?v=' + Date.now() + '" style="padding:11px 20px;border-radius:999px;'
-      + 'background:rgba(255,255,255,.14);color:#fff;text-decoration:none;font:800 15px system-ui">'
-      + '\u0631\u0627\u0628\u0637 \u062c\u062f\u064a\u062f</a></div>'
-      + '<div id="gsWGwhy" style="margin-top:16px;font:600 11px/1.6 ui-monospace,monospace;opacity:.6;'
-      + 'word-break:break-all;max-width:340px"></div>';
-    (document.body || document.documentElement).appendChild(el);
-    var why = el.querySelector('#gsWGwhy');
-    var fill = function () {
-      why.textContent = diag + ' · ' + (ERRS.length ? ERRS.join(' | ') : 'no script errors');
-    };
-    fill();
-    setInterval(fill, 1500);
-  }
-  window.__gsWhiteGuard = panel;
-  function check() {
-    if (painted()) return;
-    var boot = document.getElementById('gsBoot');
-    panel();
-    if (boot) boot.style.display = 'none';
-  }
-  if (/[?&]diag=1/.test(location.search)) {
-    if (document.body) panel(); else document.addEventListener('DOMContentLoaded', panel);
-  }
-  setTimeout(check, 12000);
-})();
-</script>
 
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=202612194"></script>
+<script defer src="/js/instant-nav.js?v=202612195"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0d0d0f">
 <title>لوحة تحكّم الإدارة — Goldenstore</title>
@@ -480,11 +281,11 @@
 <link rel="icon" type="image/png" href="/images/logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=202612194">
+<link rel="stylesheet" href="/css/play.css?v=202612195">
 <link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin="use-credentials">
 <link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
-<link rel="preload" as="style" href="/css/play.css?v=202612194" crossorigin="use-credentials">
-<link rel="stylesheet" href="/css/admin.css?v=202612194">
+<link rel="preload" as="style" href="/css/play.css?v=202612195" crossorigin="use-credentials">
+<link rel="stylesheet" href="/css/admin.css?v=202612195">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -522,14 +323,14 @@
 
 <div id="content"></div>
 
-<script defer src="/js/icons.js?v=202612194"></script>
-<script defer src="/js/store-settings.js?v=202612194"></script>
-  <script defer src="/js/content-i18n.js?v=202612194"></script>
-  <script defer src="/js/lang.js?v=202612194"></script>
-<script defer src="/js/common.js?v=202612194"></script>
-<script defer src="/js/chat-utils.js?v=202612194"></script>
-<script defer src="/js/admin-advanced.js?v=202612194"></script>
-<script defer src="/js/admin.js?v=202612194"></script>
-  <script defer src="/js/notification-hub.js?v=202612194"></script>
+<script defer src="/js/icons.js?v=202612195"></script>
+<script defer src="/js/store-settings.js?v=202612195"></script>
+  <script defer src="/js/content-i18n.js?v=202612195"></script>
+  <script defer src="/js/lang.js?v=202612195"></script>
+<script defer src="/js/common.js?v=202612195"></script>
+<script defer src="/js/chat-utils.js?v=202612195"></script>
+<script defer src="/js/admin-advanced.js?v=202612195"></script>
+<script defer src="/js/admin.js?v=202612195"></script>
+  <script defer src="/js/notification-hub.js?v=202612195"></script>
 </body>
 </html>

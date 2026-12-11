@@ -1117,15 +1117,59 @@
   window.__gsRing = function (ratio, state) {
     try { setIconRing(document.querySelector('.d-head .d-icon'), ratio, state); return true; } catch (e) { return false; }
   };
+  /* The arc has exactly ONE writer: this function, through a smoothed value. Nothing
+     else touches stroke-dashoffset, because two writers fighting over one attribute is
+     what made the line judder (owner: «لماذا الخط يرجف»). */
+  let arcShown = 0;          /* what is painted, 0…1, eased towards the real value */
+  let arcTarget = 0;         /* where it should be */
+  let arcTimer = null;
+  let arcSpinning = false;   /* held downloads: an endless turn, still perfectly smooth */
+  let arcSpinPos = 0;
+
+  function paintArc(host, frac, dashFrac) {
+    const svg = host && host.querySelector('.d-ring');
+    if (!svg) return;
+    const bar = svg.querySelector('.d-ring-bar');
+    if (!bar) return;
+    const C = 2 * Math.PI * 46;
+    const visible = Math.max(0.02, Math.min(1, dashFrac));
+    bar.setAttribute('stroke-dasharray', (C * visible).toFixed(2) + ' ' + C.toFixed(2));
+    bar.setAttribute('stroke-dashoffset', (-C * Math.max(0, frac) * 1).toFixed(2));
+  }
+
+  function tickArc() {
+    const host = document.querySelector('.d-head .d-icon');
+    if (!host) return;
+    if (arcSpinning) {
+      /* A held transfer: the arc travels a short bright segment round the icon, one
+         small step per frame, eased so the eye sees a continuous glide. */
+      arcSpinPos = (arcSpinPos + 0.006) % 1.02;
+      paintArc(host, arcSpinPos, 0.16);
+      return;
+    }
+    const gap = arcTarget - arcShown;
+    if (Math.abs(gap) < 0.0008) { arcShown = arcTarget; paintArc(host, 0, arcShown); return; }
+    arcShown += gap * 0.08;                 /* ~60 fps eager ease, never a snap */
+    paintArc(host, 0, arcShown);
+  }
+  function ensureArcTimer() {
+    if (arcTimer) return;
+    arcTimer = setInterval(tickArc, 33);
+  }
+  function setArcState(host, state) {
+    if (host) host.setAttribute('data-ring', state || 'idle');
+  }
+
   function setIconRing(host, ratio, state) {
     const svg = iconRing(host);
     if (!svg) return;
     const v = Math.max(0, Math.min(1, Number(ratio) || 0));
-    const C = 2 * Math.PI * 46;
-    const bar = svg.querySelector('.d-ring-bar');
-    bar.setAttribute('stroke-dasharray', C.toFixed(2) + ' ' + C.toFixed(2));
-    bar.setAttribute('stroke-dashoffset', (C * (1 - v)).toFixed(2));
-    host.setAttribute('data-ring', state || (v > 0 && v < 1 ? 'downloading' : 'idle'));
+    setArcState(host, state || (v > 0 && v < 1 ? 'downloading' : 'idle'));
+    const held = state === 'paused';
+    arcSpinning = held;
+    if (!held) arcTarget = Math.max(arcTarget, v);
+    else arcTarget = arcShown;
+    ensureArcTimer();
     /* Play shows the state next to the app name, so the page says it there too. */
     try {
       const titles = document.querySelector('.d-head .d-titles');
@@ -1199,31 +1243,6 @@
     let dlbarState = 'running';
     /* A tiny live slice in the button's fill keeps the bar visibly alive while the
        first bytes are still on their way, instead of a flat 0 % that looks dead. */
-    /* Keeps the arc sweeping while a transfer is running (phone only): the percentage
-       under the name stays the truth, the arc just never looks frozen. It is stopped the
-       instant the transfer is held, so «إيقاف» visibly freezes everything. */
-    let ringSpin = null;
-    function startRingSpin() {
-      if (!RING_SELF_DRIVEN || ringSpin) return;
-      ringSpin = setInterval(() => {
-        /* Deliberately NOT tied to 'running': a held download keeps its arc turning
-           (owner's request) — only the number under the name stops. */
-        const h = iconHostNode();
-        if (!h) return;
-        const svg = h.querySelector('.d-ring');
-        const bar = svg && svg.querySelector('.d-ring-bar');
-        if (!bar) return;
-        const C = 2 * Math.PI * 46;
-        ringSweep = (ringSweep + 0.014) % 1;
-        bar.setAttribute('stroke-dasharray', C.toFixed(2) + ' ' + C.toFixed(2));
-        bar.setAttribute('stroke-dashoffset', (C * (1 - Math.max(ringSweep, displayedProgress))).toFixed(2));
-      }, 120);
-    }
-    let ringSweep = 0;
-    function stopRingSpin() {
-      if (ringSpin) { clearInterval(ringSpin); ringSpin = null; }
-    }
-
     function armCreep(v) {
       try {
         btn.classList.add('installing');
@@ -1257,7 +1276,6 @@
 
     function setDlbar(state) {
       if (!state) {
-        stopRingSpin();
         dlbar.hidden = true;
         dlbarState = 'running';
         actionsWrap.classList.remove('dlbar-on');
@@ -1276,7 +1294,7 @@
       dlbarPause.textContent = paused ? t('استئناف') : t('إيقاف مؤقت');
       dlbarPause.setAttribute('aria-label', paused ? t('استئناف') : t('إيقاف مؤقت'));
       dlbarPause.classList.toggle('is-resume', paused);
-      startRingSpin();          /* the arc never stops while a download exists */
+
     }
     /* Cancel: the same path the old X used, so nothing else has to change. */
     const onCancelTap2 = onDlbarTap(() => {

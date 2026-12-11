@@ -5044,9 +5044,11 @@ a.tab.active { text-decoration: none; }
   transition: opacity .18s ease;
 }
 .d-ring-track { fill: none; stroke: transparent; stroke-width: 3; }
+/* No CSS transition on the arc: the painting loop already eases every step, and two
+   animations on one attribute is exactly what made the line judder. */
 .d-ring-bar {
   fill: none; stroke: var(--nav); stroke-width: 3; stroke-linecap: round;
-  transition: stroke-dashoffset .25s linear;
+  transition: none;
 }
 .d-icon[data-ring="waiting"] .d-ring,
 .d-icon[data-ring="downloading"] .d-ring,

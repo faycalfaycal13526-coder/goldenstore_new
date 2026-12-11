@@ -5021,6 +5021,18 @@ a.tab.active { text-decoration: none; }
 /* Owner (11 Dec, «أريد الخط فقط بدون دائرة هكذا»): NO circle at all. During a download the
    logo stays exactly the same size and shape it has when idle, and ONLY a thin arc of
    light runs around its outer edge. Nothing grows, nothing shrinks, no frame appears. */
+/* The shrink is back (owner: «لماذا حذفت ميزة أن اللوڨو يصغّر عند بدء التنزيل»), still
+   with no circle: the logo gets smaller inside its own box the moment a transfer starts,
+   and the thin line runs around the OUTSIDE, so the gap between the two is what makes it
+   read as a ring. Nothing else changes size. */
+.d-icon[data-ring="waiting"] img, .d-icon[data-ring="waiting"] .icon,
+.d-icon[data-ring="downloading"] img, .d-icon[data-ring="downloading"] .icon,
+.d-icon[data-ring="paused"] img, .d-icon[data-ring="paused"] .icon,
+.d-icon[data-ring="ready"] img, .d-icon[data-ring="ready"] .icon {
+  width: 74%; height: 74%;
+  border-radius: 24%;
+  transition: width .22s ease, height .22s ease, border-radius .22s ease;
+}
 .d-icon .d-ring {
   position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px);
   transform: rotate(-90deg); pointer-events: none; opacity: 0;

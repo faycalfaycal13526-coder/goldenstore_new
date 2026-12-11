@@ -5,7 +5,7 @@
 <style>/* Cairo 800, inlined for the cover: a <link> cannot be relied on in the very first
    frame, and this screen must be right before anything else loads. */
 .gsb-name,.gsb-sub,.gsb-pct,.gsb-foot{font-family:"GSBoot",system-ui,-apple-system,"Segoe UI",sans-serif !important}</style>
-<link rel="stylesheet" href="/css/boot-font.css?v=202612195">
+<link rel="stylesheet" href="/css/boot-font.css?v=202612196">
 <script>
 /* First-paint boot — inline, no network, no scripts.
    Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
@@ -55,7 +55,7 @@
             if (sessionStorage.getItem('gs_build_reload')) return;
             sessionStorage.setItem('gs_build_reload', '1');
             if (location.protocol === 'http:' || location.protocol === 'https:') {
-              location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612195');
+              location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612196');
             }
           } catch (e) {}
         }, 2500);
@@ -189,7 +189,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=202612195');
+              location.replace('/?v=202612196');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -261,6 +261,11 @@
          content exists (a card, a row, a hero, an explicit empty state), which is
          exactly when the opening screen like HappyMod's is supposed to disappear. */
       var realContent = function () {
+        /* Anything readable, or an embedded page, counts. The cover used to stay at
+           96 % on /articles because that page paints a single <iframe> (the blog)
+           and none of the store's selectors — so the opening screen never left. */
+        try { if ((root.innerText || '').replace(/\s+/g, '').length > 60) return true; } catch (e) {}
+        if (root.querySelector('iframe, img, video, .blog-frame, .blog-page')) return true;
         return !!root.querySelector('.grid-card, .approw, .applist a, .d-section, .d-hero,'
           + ' .gs-cat-grid, .dlist a, .empty, .state-empty, .dlm-empty, .gs-settings, h1');
       };
@@ -285,7 +290,7 @@
 
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=202612195"></script>
+<script defer src="/js/instant-nav.js?v=202612196"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title data-i18n="تحميل Golden Store — أحدث إصدار">تحميل Golden Store — أحدث إصدار</title>
@@ -836,11 +841,11 @@ a.dl-feature.dl-support-card { display: block; width: 100%; max-width: 300px; co
   </div>
 </footer>
 
-<script defer src="/js/icons.js?v=202612195"></script>
-<script defer src="/js/store-settings.js?v=202612195"></script>
-  <script defer src="/js/content-i18n.js?v=202612195"></script>
-  <script defer src="/js/lang.js?v=202612195"></script>
-<script defer src="/js/download.js?v=202612195"></script>
-  <script defer src="/js/notification-hub.js?v=202612195"></script>
+<script defer src="/js/icons.js?v=202612196"></script>
+<script defer src="/js/store-settings.js?v=202612196"></script>
+  <script defer src="/js/content-i18n.js?v=202612196"></script>
+  <script defer src="/js/lang.js?v=202612196"></script>
+<script defer src="/js/download.js?v=202612196"></script>
+  <script defer src="/js/notification-hub.js?v=202612196"></script>
 </body>
 </html>

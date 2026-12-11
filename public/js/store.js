@@ -216,6 +216,41 @@ function readCachedList(key) {
  * Concurrent calls for the same path share ONE request: the Games page asks for
  * «recent 60» twice on first visit (For-you + New), and the old code sent two. */
 const listInflight = new Map();
+/* ── The settings answer is kept on the phone too ────────────────────────────
+ * Owner: «الأنترنات عندي ضعيف». `apiList` has rescued every LIST from a slow
+ * network for a while, but /api/settings — which decides the theme, the store
+ * name and whether the store may draw at all — was fetched from scratch on every
+ * single page load, and the draw waited for it. On a weak line that one round
+ * trip is 2–6 s of skeleton for a payload of under 1 KB that changes when the
+ * owner changes it, i.e. almost never.
+ *
+ * Same rule as the lists: a stored copy may be shown at once (up to a day old, so
+ * a settings change still reaches a phone that has not been opened in weeks), and
+ * anything that is NOT a plain GET is never served from it. */
+const SETTINGS_CACHE_KEY = 'gs_settings_v1:';
+const SETTINGS_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
+/* The callers add a cache-buster (`/api/settings?_=1797…`) that changes on every
+   load, so the key must ignore it — otherwise the stored copy could never be found. */
+function settingsCacheKey(path) {
+  return String(path || '').replace(/([?&])_=[^&]*&?/, '$1').replace(/[?&]$/, '');
+}
+function readSettingsCache(path) {
+  try {
+    const raw = localStorage.getItem(SETTINGS_CACHE_KEY + settingsCacheKey(path));
+    if (!raw) return null;
+    const box = JSON.parse(raw);
+    if (!box || typeof box !== 'object' || !box.data) return null;
+    if (Date.now() - Number(box.at || 0) > SETTINGS_CACHE_MAX_AGE) return null;
+    return box.data;
+  } catch (e) { return null; }
+}
+function writeSettingsCache(path, data) {
+  try {
+    if (!data || typeof data !== 'object') return;
+    localStorage.setItem(SETTINGS_CACHE_KEY + settingsCacheKey(path), JSON.stringify({ at: Date.now(), data }));
+  } catch (e) { /* quota or private mode */ }
+}
+
 async function apiList(path, opts = {}) {
   const cacheKey = opts.cacheKey || path;
   const isPlainGet = !opts.method || String(opts.method).toUpperCase() === 'GET';
@@ -302,6 +337,18 @@ function showHomeGuard() {
 }
 async function api(path, opts = {}) {
   const timeoutMs = typeof opts.timeoutMs === 'number' ? opts.timeoutMs : 15000;
+  /* A plain settings GET is answered from the device while the network answer
+     replaces it in the background (see writeSettingsCache). */
+  const plainGet = !opts.method || String(opts.method).toUpperCase() === 'GET';
+  const settingsPath = /^\/api\/settings(?:\?|$)/.test(String(path || ''));
+  if (settingsPath && plainGet && !opts.noCache) {
+    const stored = readSettingsCache(path);
+    if (stored) {
+      const refresh = api(path, { ...opts, noCache: true });
+      try { refresh.then((fresh) => writeSettingsCache(path, fresh)).catch(() => {}); } catch (e) {}
+      return stored;
+    }
+  }
   try {
     if (isNativeShell() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) {
       return apiNativeCap(path, opts, timeoutMs);
@@ -362,6 +409,7 @@ async function api(path, opts = {}) {
     err.data = data;
     throw err;
   }
+  if (settingsPath && !opts.noCache) writeSettingsCache(path, data);
   return data;
 }
 

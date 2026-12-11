@@ -5,7 +5,7 @@
 <style>/* Cairo 800, inlined for the cover: a <link> cannot be relied on in the very first
    frame, and this screen must be right before anything else loads. */
 .gsb-name,.gsb-sub,.gsb-pct,.gsb-foot{font-family:"GSBoot",system-ui,-apple-system,"Segoe UI",sans-serif !important}</style>
-<link rel="stylesheet" href="/css/boot-font.css?v=202612190">
+<link rel="stylesheet" href="/css/boot-font.css?v=202612191">
 <script>
 /* First-paint boot — inline, no network, no scripts.
    Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
@@ -51,7 +51,7 @@
           if (sessionStorage.getItem('gs_build_reload')) return;
           sessionStorage.setItem('gs_build_reload', '1');
           if (location.protocol === 'http:' || location.protocol === 'https:') {
-            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612190');
+            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612191');
           }
         } catch (e) {}
       }, 2500);
@@ -176,7 +176,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=202612190');
+              location.replace('/?v=202612191');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -337,6 +337,49 @@
 })();
 </script>
 <script>
+/* ── LAST-RESORT WHITE-SCREEN PANEL ───────────────────────────────────────────
+   The first guard is written in modern JavaScript; a WebView old enough to reject
+   it would show the owner exactly what he keeps reporting: a BLANK page, with the
+   guard itself dead. This block is pure ES5, dependency-free and runs even if every
+   other script is rejected by the parser. Same job: never a silent blank screen. */
+(function () {
+  function painted() {
+    var r = document.getElementById('root');
+    if (!r) return false;
+    var sel = '.grid-card, .approw, .applist a, .d-section, .d-hero, .gs-cat-grid,'
+      + ' .dlist a, .empty, .state-empty, .dlm-empty, .gs-settings, h1';
+    try { return !!r.querySelector(sel); } catch (e) { return r.childNodes.length > 1; }
+  }
+  function show() {
+    if (document.getElementById('gsFallback')) return;
+    var el = document.createElement('div');
+    el.id = 'gsFallback';
+    el.setAttribute('dir', 'rtl');
+    el.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:9998;'
+      + 'display:flex;flex-direction:column;align-items:center;justify-content:center;'
+      + 'text-align:center;padding:26px;background:#0d0d0f;color:#fff;'
+      + 'font-family:system-ui,-apple-system,Segoe UI,sans-serif';
+    var errs = (window.__gsErrors && window.__gsErrors.length) ? window.__gsErrors.join(' | ') : 'no errors recorded';
+    el.innerHTML = '<div style="font-size:36px;margin-bottom:8px">\u26A0\uFE0F</div>'
+      + '<div style="font-weight:800;font-size:19px;margin-bottom:6px">'
+      + '\u062a\u0639\u0630\u0651\u0631 \u0641\u062a\u062d \u0627\u0644\u0645\u062a\u062c\u0631</div>'
+      + '<div style="font-size:14px;opacity:.75;margin-bottom:18px">'
+      + '\u0623\u0639\u062f \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629\u060c \u0648\u0625\u0646 \u062a\u0643\u0631\u0631 \u0627\u0644\u062e\u0637\u0623 \u0623\u0631\u0633\u0644 \u0647\u0630\u0647 \u0627\u0644\u0634\u0627\u0634\u0629</div>'
+      + '<a href="" style="padding:12px 22px;border-radius:999px;background:#f4c01f;color:#1a1500;'
+      + 'text-decoration:none;font-weight:800;font-size:15px">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a>'
+      + '<div style="margin-top:16px;font:600 10px/1.6 monospace;opacity:.55;word-break:break-all;max-width:320px">'
+      + 'build=' + (window.__gsBuild || '?') + ' \u00b7 js=' + (window.Store ? 'ok' : 'missing')
+      + ' \u00b7 ' + errs + '</div>';
+    (document.body || document.documentElement).appendChild(el);
+    var boot = document.getElementById('gsBoot');
+    if (boot) boot.style.display = 'none';
+  }
+  function check() { if (!painted()) show(); }
+  setTimeout(check, 14000);
+})();
+</script>
+
+<script>
 /* ── WHITE-SCREEN GUARD ──────────────────────────────────────────────────────
    Owner, three times: «أواجه مشكلة عند الدخول إلى المتجر، دائماً أجد شاشة بيضاء»
    — with good Wi-Fi. A blank page with no explanation is the worst outcome,
@@ -381,6 +424,8 @@
       + '<div style="font:800 19px/1.6 system-ui,sans-serif;margin-bottom:6px">\u062a\u0639\u0630\u0651\u0631 \u0641\u062a\u062d \u0627\u0644\u0645\u062a\u062c\u0631</div>'
       + '<div style="font:600 14px/1.7 system-ui,sans-serif;opacity:.75;margin-bottom:14px">'
       + '\u062a\u062d\u0642\u0651\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u062b\u0645 \u0623\u0639\u062f \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</div>'
+      + '<div style="font:700 11px/1.6 ui-monospace,monospace;opacity:.45;margin-top:10px">build '
+      + (window.__gsBuild ? String(window.__gsBuild) : '?') + ' \u00b7 ' + location.host + '</div>'
       + '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">'
       + '<a href="" style="padding:11px 20px;border-radius:999px;background:#f4c01f;color:#1a1500;'
       + 'text-decoration:none;font:800 15px system-ui">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629</a>'
@@ -413,7 +458,7 @@
 
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=202612190"></script>
+<script defer src="/js/instant-nav.js?v=202612191"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title>من نحن — Golden Store</title>
@@ -424,10 +469,10 @@
 <link rel="icon" type="image/png" href="/images/logo.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=202612190">
+<link rel="stylesheet" href="/css/play.css?v=202612191">
 <link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin="use-credentials">
 <link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
-<link rel="preload" as="style" href="/css/play.css?v=202612190" crossorigin="use-credentials">
+<link rel="preload" as="style" href="/css/play.css?v=202612191" crossorigin="use-credentials">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -534,12 +579,12 @@
     <footer class="site-footer" id="siteFooter" data-active="about"></footer>
   </div>
 
-  <script defer src="/js/icons.js?v=202612190"></script>
-  <script defer src="/js/store-settings.js?v=202612190"></script>
-  <script defer src="/js/content-i18n.js?v=202612190"></script>
-  <script defer src="/js/lang.js?v=202612190"></script>
-  <script defer src="/js/legal.js?v=202612190"></script>
-  <script defer src="/js/legal-content.js?v=202612190"></script>
-  <script defer src="/js/notification-hub.js?v=202612190"></script>
+  <script defer src="/js/icons.js?v=202612191"></script>
+  <script defer src="/js/store-settings.js?v=202612191"></script>
+  <script defer src="/js/content-i18n.js?v=202612191"></script>
+  <script defer src="/js/lang.js?v=202612191"></script>
+  <script defer src="/js/legal.js?v=202612191"></script>
+  <script defer src="/js/legal-content.js?v=202612191"></script>
+  <script defer src="/js/notification-hub.js?v=202612191"></script>
 </body>
 </html>

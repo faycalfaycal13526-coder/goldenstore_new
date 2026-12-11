@@ -1315,6 +1315,12 @@
       dlbarPause.textContent = paused ? t('استئناف') : t('إيقاف مؤقت');
       dlbarPause.setAttribute('aria-label', paused ? t('استئناف') : t('إيقاف مؤقت'));
       dlbarPause.classList.toggle('is-resume', paused);
+      /* The icon follows the SAME state as the bar, from one place: held → the logo keeps
+         its held look (arc frozen in place, percentage frozen); running → the arc keeps
+         gliding with the bytes. Previously the running branch of the progress handler
+         repainted the icon a moment after the tap and undid the hold. */
+      if (state === 'paused') setIconRing(iconHostNode(), displayedProgress, 'paused');
+      else if (state === 'running') setIconRing(iconHostNode(), Math.max(displayedProgress, 0.01), 'downloading');
 
     }
     /* Cancel: the same path the old X used, so nothing else has to change. */

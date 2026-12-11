@@ -2642,14 +2642,44 @@
            are already on the device and stitch the two halves together. */
         let resumeFrom = 0;
         try { resumeFrom = Number(S.pausedDownloadOffset(app.slug)) || 0; } catch (e) { resumeFrom = 0; }
-        const reqHeaders = {};
-        if (resumeFrom > 0 && /^https:\/\//.test(sourceUrl)) reqHeaders.Range = 'bytes=' + resumeFrom + '-';
-        const res = await fetch(sourceUrl, {
-          credentials: 'include',
-          headers: reqHeaders,
-          signal: activeDownloadController.signal,
-        });
-        if (!res.ok || !res.body) throw new Error('http_' + res.status);
+        /* THREE ways to read the file, in order of quality. The browser needs CORS to
+           STREAM a response (the R2 bucket only allows the media paths, so a direct
+           fetch of /apk/... is refused outright), while a plain navigation or the
+           browser's own downloader needs no CORS at all. So:
+             1. stream from our own origin (same-origin, CORS-free, gives real bytes),
+             2. if that refuses, stream from the permanent R2 url,
+             3. if that refuses too, hand the file to the browser's downloader. */
+        const sameOrigin = `/api/media/apk/${encodeURIComponent(app.slug)}.apk`;
+        const candidates = [];
+        if (resumeFrom > 0 && directApkUrl) candidates.push({ url: directApkUrl, range: true });
+        candidates.push({ url: sameOrigin, range: false });
+        if (directApkUrl) candidates.push({ url: directApkUrl, range: false });
+        let res = null, usedUrl = '';
+        let lastErr = null;
+        for (const c of candidates) {
+          try {
+            const reqHeaders = c.range && resumeFrom > 0 ? { Range: 'bytes=' + resumeFrom + '-' } : {};
+            const r = await fetch(c.url, {
+              credentials: 'include',
+              headers: reqHeaders,
+              signal: activeDownloadController.signal,
+            });
+            if (!r.ok || !r.body) { lastErr = new Error('http_' + r.status); continue; }
+            res = r; usedUrl = c.url;
+            break;
+          } catch (e) {
+            /* An abort is the user's own Pause/Cancel: never fall through to another
+               source, or a paused transfer would silently restart somewhere else. */
+            if (e && e.name === 'AbortError') throw e;
+            lastErr = e;
+          }
+        }
+        if (!res || !res.body) {
+          /* Nothing can be streamed here (CORS / offline). The browser's downloader is
+             the last resort and needs no CORS: it is the OS that fetches the file. */
+          try { fallbackDirect(app); } catch (e) {}
+          throw (lastErr || new Error('stream_unavailable'));
+        }
         /* Round 42: the response headers ARE the start of the transfer. Without
            this the creep clock was never armed on the web path, so a response
            with no Content-Length left the bar frozen where it was painted. */

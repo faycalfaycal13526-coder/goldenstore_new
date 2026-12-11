@@ -3248,6 +3248,12 @@ const SETTING_DEFAULTS: Record<string, string> = {
   maintenance_duration_minutes: '60', maintenance_end_at: '0',
   update_later_minutes: '60',
   session_days: '7',
+  /* The in-app advertisement. Owner: «استرجع الإعلانات التي حذفتها وأضف زراً في لوحة
+   * التحكم». It was switched off in the app's code with a hard `AD_ENABLED = false`
+   * — a rebuild was needed to change it. It is now a stored setting: flipped from the
+   * dashboard, applied on the next page load, no deploy. */
+  ads_enabled: '1',
+  ads_url: 'https://www.profitableratecpmnetwork.com/q3nni29t?key=f23e7306d9c04fd6816a2df86159c110',
 };
 const SETTING_KEYS = Object.keys(SETTING_DEFAULTS);
 const PUBLIC_SETTINGS = [
@@ -3260,6 +3266,8 @@ const PUBLIC_SETTINGS = [
   'default_type', 'default_category', 'max_upload_mb', 'auto_notify_update',
   'push_enabled', 'quiet_start', 'quiet_end', 'session_days',
   'update_later_minutes',
+  // The ad switch has to reach the app itself, not only the dashboard.
+  'ads_enabled', 'ads_url',
 ];
 async function readAllSettings(env: Env): Promise<Record<string, string>> {
   await ensureInsightsTables(env.DB);

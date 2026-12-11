@@ -2068,6 +2068,10 @@
       { key: 'require_login', label: 'طلب تسجيل الدخول', type: 'toggle' },
       { key: 'notify_new_publications', label: 'إشعار عند نشر عنصر جديد', type: 'toggle' },
     ] },
+    { id: 'ads', label: 'الإعلانات', icon: 'star', fields: [
+      { key: 'ads_enabled', label: 'إظهار الإعلان قبل التنزيل', type: 'toggle' },
+      { key: 'ads_url', label: 'رابط الإعلان', type: 'url' },
+    ] },
     { id: 'notifications', label: 'الإشعارات', icon: 'bell', fields: [
       { key: 'push_enabled', label: 'تفعيل الإشعارات الفورية', type: 'toggle' },
       { key: 'auto_notify_update', label: 'إشعار تلقائي عند تحديث المتجر', type: 'toggle' },

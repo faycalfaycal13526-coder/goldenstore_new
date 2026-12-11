@@ -2265,9 +2265,36 @@
        length (5…30s, decided per launch) and
        the transfer only starts when it closes: the 0 % bar is already painted
        underneath, so the moment the ad goes away the real progress takes over. */
-    /* Master switch for the download interstitial. Off by the owner's request
-       («انزع الإعلان»); set to true to bring it back exactly as it was. */
-    const AD_ENABLED = false;
+    /* Master switch for the download interstitial.
+     *
+     * It used to be a constant in this file, so turning the ad on or off needed a
+     * new build. Owner: «استرجع الإعلانات التي حذفتها وأضف زراً في لوحة التحكم
+     * لتحكم في ظهور الإعلان أو لا». It is a stored setting now: the dashboard's
+     * «الإعلانات» section writes `ads_enabled` (and `ads_url`), /api/settings hands
+     * it to every visitor, and this reads it at the moment of the tap — so a change
+     * is live on the next page load, with nothing to rebuild.
+     *
+     * `AD_ENABLED_FALLBACK` is only used when the settings have not arrived yet
+     * (a very slow first paint): the ad shows, because that is the owner's choice
+     * today, and the download bar underneath is already painted either way. */
+    const AD_ENABLED_FALLBACK = true;
+    function adEnabled() {
+      try {
+        if (window.GSSettings && typeof window.GSSettings.get === 'function') {
+          const v = window.GSSettings.get('ads_enabled', null);
+          if (v === '0' || v === 0 || v === false) return false;
+          if (v === '1' || v === 1 || v === true) return true;
+        }
+      } catch (e) {}
+      return AD_ENABLED_FALLBACK;
+    }
+    function adLink() {
+      try {
+        const v = window.GSSettings && window.GSSettings.get('ads_url', '');
+        if (v && /^https?:\/\//i.test(v)) return v;
+      } catch (e) {}
+      return AD_URL;
+    }
     /* `true` on a phone (the WebView's own downloader owns the transfer, so the ring is
        a look-only progress indicator and may run on its own), `false` in a browser
        (there the transfer really stops, so the arc must stop with it — and «متابعة»
@@ -2334,7 +2361,7 @@
         frame.setAttribute('referrerpolicy', 'no-referrer');
         let frameLoaded = false;
         frame.addEventListener('load', () => { frameLoaded = true; });
-        const loadSrc = () => { try { frame.src = AD_URL + '&gs_ad_t=' + Date.now(); } catch (e) {} };
+        const loadSrc = () => { try { frame.src = adLink() + '&gs_ad_t=' + Date.now(); } catch (e) {} };
         loadSrc();
         head.appendChild(tagEl); head.appendChild(cdEl);
         layer.appendChild(head); layer.appendChild(frame);
@@ -2401,7 +2428,7 @@
         if (!justOpens) {
           armDownloadClock();
           primedTransfer = null;
-          if (AD_ENABLED) {
+          if (adEnabled()) {
             adDurationNow = adDuration();   // a new random length for this ad
             adStartHook = () => { try { primeDownloadTransfer(); } catch (e) {} };
             await showInAppAd();         // runs the FULL countdown

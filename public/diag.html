@@ -5,7 +5,7 @@
 <style>/* Cairo 800, inlined for the cover: a <link> cannot be relied on in the very first
    frame, and this screen must be right before anything else loads. */
 .gsb-name,.gsb-sub,.gsb-pct,.gsb-foot{font-family:"GSBoot",system-ui,-apple-system,"Segoe UI",sans-serif !important}</style>
-<link rel="stylesheet" href="/css/boot-font.css?v=202612193">
+<link rel="stylesheet" href="/css/boot-font.css?v=202612194">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Golden Store — تشخيص الاتصال</title>
 <style>
@@ -89,6 +89,10 @@ log('host=' + location.host + ' · secure=' + (location.protocol === 'https:') +
    other script is rejected by the parser. Same job: never a silent blank screen. */
 (function () {
   function painted() {
+    try {
+      var t = (document.body && document.body.innerText) || '';
+      if (t.replace(/\s+/g, '').length > 60) return true;
+    } catch (e) {}
     var r = document.getElementById('root');
     if (!r) return false;
     var sel = '.grid-card, .approw, .applist a, .d-section, .d-hero, .gs-cat-grid,'
@@ -147,6 +151,12 @@ log('host=' + location.host + ' · secure=' + (location.protocol === 'https:') +
     try { ERRS.push('promise:' + String((e.reason && e.reason.message) || e.reason).slice(0, 100)); } catch (x) {}
   });
   function painted() {
+    /* Any page that has readable text on it is NOT blank — the guard's only job is to
+       rescue a truly empty screen, never to cover a page that works (it did exactly
+       that on /download, which carries no store bundle by design). */
+    try {
+      if ((document.body.innerText || '').replace(/\s+/g, '').length > 60) return true;
+    } catch (e) {}
     var r = document.getElementById('root');
     if (!r) return false;
     return !!r.querySelector('.grid-card, .approw, .applist a, .d-section, .d-hero, .gs-cat-grid,'

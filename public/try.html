@@ -5,7 +5,7 @@
 <style>/* Cairo 800, inlined for the cover: a <link> cannot be relied on in the very first
    frame, and this screen must be right before anything else loads. */
 .gsb-name,.gsb-sub,.gsb-pct,.gsb-foot{font-family:"GSBoot",system-ui,-apple-system,"Segoe UI",sans-serif !important}</style>
-<link rel="stylesheet" href="/css/boot-font.css?v=202612193">
+<link rel="stylesheet" href="/css/boot-font.css?v=202612194">
 <script>
 /* First-paint boot — inline, no network, no scripts.
    Owner (installed APK): «صفحة بيضاء تمامًا عند فتح التطبيق». In the WebView the
@@ -51,7 +51,7 @@
           if (sessionStorage.getItem('gs_build_reload')) return;
           sessionStorage.setItem('gs_build_reload', '1');
           if (location.protocol === 'http:' || location.protocol === 'https:') {
-            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612193');
+            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612194');
           }
         } catch (e) {}
       }, 2500);
@@ -304,6 +304,10 @@
    other script is rejected by the parser. Same job: never a silent blank screen. */
 (function () {
   function painted() {
+    try {
+      var t = (document.body && document.body.innerText) || '';
+      if (t.replace(/\s+/g, '').length > 60) return true;
+    } catch (e) {}
     var r = document.getElementById('root');
     if (!r) return false;
     var sel = '.grid-card, .approw, .applist a, .d-section, .d-hero, .gs-cat-grid,'
@@ -362,6 +366,12 @@
     try { ERRS.push('promise:' + String((e.reason && e.reason.message) || e.reason).slice(0, 100)); } catch (x) {}
   });
   function painted() {
+    /* Any page that has readable text on it is NOT blank — the guard's only job is to
+       rescue a truly empty screen, never to cover a page that works (it did exactly
+       that on /download, which carries no store bundle by design). */
+    try {
+      if ((document.body.innerText || '').replace(/\s+/g, '').length > 60) return true;
+    } catch (e) {}
     var r = document.getElementById('root');
     if (!r) return false;
     return !!r.querySelector('.grid-card, .approw, .applist a, .d-section, .d-hero, .gs-cat-grid,'
@@ -418,7 +428,7 @@
 
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=202612193"></script>
+<script defer src="/js/instant-nav.js?v=202612194"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 
@@ -462,10 +472,10 @@
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap"></noscript>
-<link rel="stylesheet" href="/css/play.css?v=202612193">
+<link rel="stylesheet" href="/css/play.css?v=202612194">
 <link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin="use-credentials">
 <link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
-<link rel="preload" as="style" href="/css/play.css?v=202612193" crossorigin="use-credentials">
+<link rel="preload" as="style" href="/css/play.css?v=202612194" crossorigin="use-credentials">
 <script id="gs-apk-self-heal">
 (function(){
   try {
@@ -504,15 +514,15 @@
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script defer src="/js/icons.js?v=202612193"></script>
-  <script defer src="/js/store-settings.js?v=202612193"></script>
-  <script defer src="/js/content-i18n.js?v=202612193"></script>
-  <script defer src="/js/lang.js?v=202612193"></script>
-  <script defer src="/js/firebase-auth.js?v=202612193"></script>
-  <script defer src="/js/notifications.js?v=202612193"></script>
-  <script defer src="/js/store.js?v=202612193"></script>
-  <script defer src="/js/games.js?v=202612193"></script>
-  <script defer src="/js/notification-hub.js?v=202612193"></script>
+  <script defer src="/js/icons.js?v=202612194"></script>
+  <script defer src="/js/store-settings.js?v=202612194"></script>
+  <script defer src="/js/content-i18n.js?v=202612194"></script>
+  <script defer src="/js/lang.js?v=202612194"></script>
+  <script defer src="/js/firebase-auth.js?v=202612194"></script>
+  <script defer src="/js/notifications.js?v=202612194"></script>
+  <script defer src="/js/store.js?v=202612194"></script>
+  <script defer src="/js/games.js?v=202612194"></script>
+  <script defer src="/js/notification-hub.js?v=202612194"></script>
 </body>
 </html>
 <div dir="rtl" style="padding:18px 16px;text-align:center;font:700 15px/1.8 system-ui,sans-serif">

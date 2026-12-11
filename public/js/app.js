@@ -2400,9 +2400,11 @@
         if (updateIntent) { installWithBar(app, liveFile); return; }
       }
 
+      try { (window.__gsTrace = window.__gsTrace || []).push('launch:web?native=' + isNativeApp() + ' loggedIn=' + (S.isLoggedIn ? S.isLoggedIn() : '?')); } catch (e) {}
       if (!isNativeApp() && !S.isLoggedIn()) {
-        try { await S.requireAuth(); } catch { return; }
+        try { await S.requireAuth(); } catch (e) { try { window.__gsTrace.push('requireAuth failed/returned'); } catch (e2) {} return; }
       }
+      try { window.__gsTrace.push('after auth gate'); } catch (e) {}
 
       if (isNativeApp()) {
         // Native bridge is keyed by slug too; starting this game/app does not
@@ -2634,6 +2636,7 @@
            302, no 5-minute pre-signed link that can die mid-transfer, and Range
            support for downloaders that resume. `/download` stays as the counted
            fallback for when the public domain is not configured. */
+        try { window.__gsTrace.push('web path start'); } catch (e) {}
         const directApkUrl = (typeof app.apk_url === 'string' && /^https:\/\//.test(app.apk_url)) ? app.apk_url : '';
         const sourceUrl = directApkUrl || `/api/apps/${encodeURIComponent(app.slug)}/download?stream=1`;
         /* Reprendre must CONTINUE, not restart: send the offset of the bytes that
@@ -2647,6 +2650,7 @@
           headers: reqHeaders,
           signal: activeDownloadController.signal,
         });
+        try { window.__gsTrace.push('response ' + res.status + ' len=' + res.headers.get('Content-Length')); } catch (e) {}
         if (!res.ok || !res.body) throw new Error('http_' + res.status);
         /* Round 42: the response headers ARE the start of the transfer. Without
            this the creep clock was never armed on the web path, so a response

@@ -5033,7 +5033,7 @@ a.tab.active { text-decoration: none; }
 .d-icon[data-ring="downloading"] img, .d-icon[data-ring="downloading"] .icon,
 .d-icon[data-ring="paused"] img, .d-icon[data-ring="paused"] .icon,
 .d-icon[data-ring="ready"] img, .d-icon[data-ring="ready"] .icon {
-  width: 76%; height: 76%;
+  width: 68%; height: 68%;      /* owner: «صغّر اللوگو قليلًا بعد عند التنزيل» */
   border-radius: 22%;
 }
 .d-icon .d-ring {

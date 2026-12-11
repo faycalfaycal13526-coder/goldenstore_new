@@ -2104,6 +2104,9 @@
        length (5…30s, decided per launch) and
        the transfer only starts when it closes: the 0 % bar is already painted
        underneath, so the moment the ad goes away the real progress takes over. */
+    /* Master switch for the download interstitial. Off by the owner's request
+       («انزع الإعلان»); set to true to bring it back exactly as it was. */
+    const AD_ENABLED = false;
     const AD_URL = 'https://www.profitableratecpmnetwork.com/q3nni29t?key=f23e7306d9c04fd6816a2df86159c110';
     const AD_SECONDS_MIN = 5;
     const AD_SECONDS_MAX = 30;
@@ -2225,15 +2228,20 @@
       launchInFlight = true;
       const releaseLaunch = setTimeout(() => { launchInFlight = false; }, (adDurationNow + 8) * 1000);
       try {
-        // The ad plays INSIDE the app first; the download starts when it ends.
+        /* Owner (12 Dec): «انزع الإعلان، نعود إليه مرة أخرى». The in-app ad no
+           longer stands between the tap and the download — it is disabled in ONE
+           place, `AD_ENABLED`, so it can be brought back without touching any of
+           the download logic below. */
         cancelRequested = false;
         if (!justOpens) {
-          adDurationNow = adDuration();   // a new random length for this ad
-          armDownloadClock();             // round 41: the ad is NOT download time
+          armDownloadClock();
           primedTransfer = null;
-          adStartHook = () => { try { primeDownloadTransfer(); } catch (e) {} };
-          await showInAppAd();         // runs the FULL countdown
-          adStartHook = null;
+          if (AD_ENABLED) {
+            adDurationNow = adDuration();   // a new random length for this ad
+            adStartHook = () => { try { primeDownloadTransfer(); } catch (e) {} };
+            await showInAppAd();         // runs the FULL countdown
+            adStartHook = null;
+          }
           markTransferStart();
         }
         if (cancelRequested) { updateIntent = false; updateFlowActive = false; return; }

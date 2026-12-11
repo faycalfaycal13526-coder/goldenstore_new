@@ -1139,7 +1139,10 @@
         } else if (active) {
           if (!line) { line = el('div', { class: 'd-dl-status' }); titles.appendChild(line); }
           line.setAttribute('data-state', state);
-          line.textContent = dlStatusText(v * 100);
+          /* Owner: «في العدّاد يكتب انتظار» — before the first byte there is no honest
+             percentage, so the line says «في الانتظار…»; the numbers appear with the
+             bytes. */
+          line.textContent = (state === 'waiting' && !(v > 0)) ? t('في الانتظار…') : dlStatusText(v * 100);
         } else if (line) {
           line.remove();
         }
@@ -1173,6 +1176,10 @@
     }, ico('close', 'icon icon-sm'));
     group.append(cancelBtn);
 
+    /* `true` on a phone (the WebView's own downloader owns the transfer, so the arc may
+       run on its own as a progress indicator), `false` in a browser (the transfer really
+       stops there, so the arc must stop with it). */
+    const RING_SELF_DRIVEN = isNativeApp();
     /* ── Play's download bar (owner: «أريد مثل الصورة تمامًا») ────────────────
      * While a file is coming, Play replaces the single Install button with two
      * outlined pills — ANNULER · PAUSE — and the second one becomes REPRENDRE
@@ -1192,6 +1199,30 @@
     let dlbarState = 'running';
     /* A tiny live slice in the button's fill keeps the bar visibly alive while the
        first bytes are still on their way, instead of a flat 0 % that looks dead. */
+    /* Keeps the arc sweeping while a transfer is running (phone only): the percentage
+       under the name stays the truth, the arc just never looks frozen. It is stopped the
+       instant the transfer is held, so «إيقاف» visibly freezes everything. */
+    let ringSpin = null;
+    function startRingSpin() {
+      if (!RING_SELF_DRIVEN || ringSpin) return;
+      ringSpin = setInterval(() => {
+        if (dlbarState !== 'running') { stopRingSpin(); return; }
+        const h = iconHostNode();
+        if (!h) return;
+        const svg = h.querySelector('.d-ring');
+        const bar = svg && svg.querySelector('.d-ring-bar');
+        if (!bar) return;
+        const C = 2 * Math.PI * 46;
+        ringSweep = (ringSweep + 0.014) % 1;
+        bar.setAttribute('stroke-dasharray', C.toFixed(2) + ' ' + C.toFixed(2));
+        bar.setAttribute('stroke-dashoffset', (C * (1 - Math.max(ringSweep, displayedProgress))).toFixed(2));
+      }, 120);
+    }
+    let ringSweep = 0;
+    function stopRingSpin() {
+      if (ringSpin) { clearInterval(ringSpin); ringSpin = null; }
+    }
+
     function armCreep(v) {
       try {
         btn.classList.add('installing');
@@ -1207,12 +1238,25 @@
         try { runInstall({ fresh: false }); } catch (e) {}
         return;
       }
-      try { S.clearDeletedApk && S.clearDeletedApk(app.slug); } catch (e) {}
-      try { runInstall({ fresh: true }); } catch (e) {}
+      /* In a browser the transfer really stopped, and a page script cannot restart it
+         from a byte offset. The file's own url opens in the browser — which resumes a
+         partial download by itself — and the bar goes back to «Install» here. */
+      try {
+        const url = (typeof app.apk_url === 'string' && /^https:\/\//.test(app.apk_url))
+          ? app.apk_url
+          : `/api/media/apk/${encodeURIComponent(app.slug)}.apk`;
+        const a = document.createElement('a');
+        a.href = url; a.rel = 'noopener'; a.target = '_blank';
+        document.body.appendChild(a); a.click(); a.remove();
+      } catch (e) {}
+      setDlbar(null);
+      showIdle();
+      toast(t('تابع التنزيل من متصفح جهازك'), 'info');
     };
 
     function setDlbar(state) {
       if (!state) {
+        stopRingSpin();
         dlbar.hidden = true;
         dlbarState = 'running';
         actionsWrap.classList.remove('dlbar-on');
@@ -1228,9 +1272,10 @@
       dlbarPause.hidden = false;
       dlbarCancel.classList.remove('is-full');
       const paused = state === 'paused';
-      dlbarPause.textContent = paused ? t('متابعة') : t('إيقاف مؤقت');
-      dlbarPause.setAttribute('aria-label', paused ? t('متابعة') : t('إيقاف مؤقت'));
+      dlbarPause.textContent = paused ? t('استئناف') : t('إيقاف مؤقت');
+      dlbarPause.setAttribute('aria-label', paused ? t('استئناف') : t('إيقاف مؤقت'));
       dlbarPause.classList.toggle('is-resume', paused);
+      if (paused || state === 'waiting') stopRingSpin(); else startRingSpin();
     }
     /* Cancel: the same path the old X used, so nothing else has to change. */
     const onCancelTap2 = onDlbarTap(() => {
@@ -2131,6 +2176,10 @@
     /* Master switch for the download interstitial. Off by the owner's request
        («انزع الإعلان»); set to true to bring it back exactly as it was. */
     const AD_ENABLED = false;
+    /* `true` on a phone (the WebView's own downloader owns the transfer, so the ring is
+       a look-only progress indicator and may run on its own), `false` in a browser
+       (there the transfer really stops, so the arc must stop with it — and «متابعة»
+       opens the file's own url so the phone's browser continues it). */
     const AD_URL = 'https://www.profitableratecpmnetwork.com/q3nni29t?key=f23e7306d9c04fd6816a2df86159c110';
     const AD_SECONDS_MIN = 5;
     const AD_SECONDS_MAX = 30;

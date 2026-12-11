@@ -14,7 +14,7 @@
   var VAPID_KEY =
     'BNh23c8K3bApuo1UR8J5PuZg08pdmxoJwNMk0-Vet6qkmYEf4DRB3zOiF2VblHMYOEhvoCVGMcAVPk4pb-8G9ZQ';
   var SW_URL = '/firebase-messaging-sw.js';
-  var LOGO_URL = '/images/logo.png';
+  var LOGO_URL = '/images/logo.webp';
 
   var _attemptedUid = null;   // uid we already ran registration for (per page)
   var _foregroundHooked = false; // onMessage listener is attached only once

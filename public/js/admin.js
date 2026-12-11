@@ -1114,7 +1114,7 @@
            now the bare triangle, exactly like the store's top bar: no tile, no radius,
            no background — just the logo at its own proportions. */
         el('a', { class: 'admin-brand', href: '/', title: 'Golden Store', 'aria-label': 'Golden Store' },
-          el('img', { src: '/images/logo.png', alt: 'Golden Store', class: 'admin-brand-mark' })),
+          el('img', { src: '/images/logo.webp', alt: 'Golden Store', class: 'admin-brand-mark' })),
         crumb,
         el('div', { class: 'spacer' }),
         el('div', { class: 'admin-title' }, 'لوحة التحكم'),
@@ -2254,7 +2254,7 @@
   function brandAvatar() {
     const box = el('span', { class: 'wa-admin-avatar has-logo', 'aria-hidden': 'true' });
     const img = el('img', {
-      src: '/images/logo.png', alt: '', class: 'wa-brand-logo',
+      src: '/images/logo.webp', alt: '', class: 'wa-brand-logo',
       draggable: 'false', decoding: 'async',
     });
     img.addEventListener('error', () => {
@@ -2967,7 +2967,7 @@
       el('div', { class: 'gs-update-halo', 'aria-hidden': 'true' },
         el('span', { class: 'gs-update-orbit o1' }), el('span', { class: 'gs-update-orbit o2' })),
       el('div', { class: 'gs-update-hero' },
-        el('div', { class: 'gs-update-logo' }, el('img', { src: '/images/logo.png', alt: 'Golden Store' })),
+        el('div', { class: 'gs-update-logo' }, el('img', { src: '/images/logo.webp', alt: 'Golden Store' })),
         el('div', { class: 'gs-update-head' },
           el('span', { class: 'gs-update-badge' }, data.force ? t('تحديث إلزامي') : t('تحديث جديد متاح')),
           el('span', { class: 'gs-update-version' }, t('الإصدار') + ' ' + (data.version_name || '—'))),

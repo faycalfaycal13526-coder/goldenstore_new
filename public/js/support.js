@@ -76,7 +76,7 @@
     // The store logo replaces the generic chat avatar in the conversation header.
     const avatar = el('span', { class: 'wa-avatar', 'aria-hidden': 'true' });
     const avatarLogo = el('img', {
-      src: '/images/logo.png', alt: '', class: 'wa-brand-logo',
+      src: '/images/logo.webp', alt: '', class: 'wa-brand-logo',
       draggable: 'false', decoding: 'async',
     });
     avatarLogo.addEventListener('error', () => {

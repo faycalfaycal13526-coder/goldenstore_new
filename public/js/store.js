@@ -1004,7 +1004,7 @@ function offlineScreen() {
   return el('div', { class: 'gs-offline-wrap', 'data-noi18n': '' },
     el('header', { class: 'gs-offline-top' },
       el('a', { class: 'gs-offline-brand', href: '/' },
-        el('img', { src: '/images/logo.png', alt: 'Golden Store', draggable: 'false' }),
+        el('img', { src: '/images/logo.webp', alt: 'Golden Store', draggable: 'false' }),
         el('span', null, 'Golden', el('b', null, 'Store')),
       ),
     ),
@@ -1012,7 +1012,7 @@ function offlineScreen() {
       el('div', { class: 'gs-offline-art' },
         el('span', { class: 'gs-offline-art-ring' }),
         el('div', { class: 'gs-offline-logo' },
-          el('img', { src: '/images/logo.png', alt: 'Golden Store', draggable: 'false' })),
+          el('img', { src: '/images/logo.webp', alt: 'Golden Store', draggable: 'false' })),
         el('span', { class: 'gs-offline-art-glyph' },
           ico('globe', 'icon'), el('span', { class: 'gs-offline-art-slash' })),
       ),
@@ -1567,7 +1567,7 @@ function topbarSearch(user) {
   const bar = el('div', { class: 'topbar' },
     el('div', { class: 'topbar-home' },
       el('a', { href: '/', class: 'brand', 'aria-label': 'Golden Store' },
-        el('img', { src: '/images/logo.png', alt: 'Golden Store', width: '44', height: '44' })),
+        el('img', { src: '/images/logo.webp', alt: 'Golden Store', width: '44', height: '44' })),
       el('div', { class: 'tb-spacer' }),
       supportTopButton(),
       bellBtn,
@@ -1677,7 +1677,7 @@ function renderSiteFooter() {
 function bottomNav(active) {
   const brandName = (window.GSSettings && window.GSSettings.get('store_name', 'Golden Store')) || 'Golden Store';
   const brand = el('a', { href: '/', class: 'sidebar-brand', 'aria-label': brandName },
-    el('img', { src: '/images/logo.png', alt: brandName }),
+    el('img', { src: '/images/logo.webp', alt: brandName }),
     el('span', { class: 'sidebar-brand-text' },
       el('span', null, brandName),
     ),
@@ -2088,7 +2088,7 @@ function authGateForm(opts) {
   var wrap = el('div', { class: 'auth-page is-gate' + (compact ? ' is-compact' : '') },
     title,
     el('div', { class: 'auth-hero', id: 'gs-auth-hero' },
-      el('img', { class: 'auth-hero-logo', src: '/images/logo.png', alt: 'Golden Store', width: '96', height: '96' }),
+      el('img', { class: 'auth-hero-logo', src: '/images/logo.webp', alt: 'Golden Store', width: '96', height: '96' }),
       el('div', { class: 'auth-hero-name' }, 'Golden', el('b', null, 'Store')),
       el('p', { class: 'auth-hero-tag' }, 'Golden Store, Play More Fun!')),
     form,
@@ -2496,7 +2496,7 @@ function showUpdateCheckCard(kind, update) {
     'aria-modal': 'true', 'data-noi18n': '' });
   const card = el('div', { class: 'gs-check-card', 'data-noi18n': '' },
     el('div', { class: 'gs-check-logo' },
-      el('img', { src: '/images/logo.png', alt: 'Golden Store', draggable: 'false' })),
+      el('img', { src: '/images/logo.webp', alt: 'Golden Store', draggable: 'false' })),
     el('h2', { class: 'gs-check-title' }, title),
     el('p', { class: 'gs-check-text' }, text),
     kind !== 'error' ? el('span', { class: 'gs-check-version' }, t('الإصدار') + ' ' + version) : null,
@@ -2646,7 +2646,7 @@ function showUpdateDialog(update, opts = {}) {
     ),
     el('div', { class: 'gs-update-hero' },
       el('div', { class: 'gs-update-logo' },
-        el('img', { src: '/images/logo.png', alt: 'Golden Store', draggable: 'false' })),
+        el('img', { src: '/images/logo.webp', alt: 'Golden Store', draggable: 'false' })),
       el('div', { class: 'gs-update-head' },
         el('span', { class: 'gs-update-badge' }, update.force ? t('تحديث إلزامي') : t('تحديث جديد متاح')),
         el('span', { class: 'gs-update-version' }, t('الإصدار') + ' ' + (update.version_name || '—')),
@@ -3474,7 +3474,7 @@ function renderEmergencyCatalogue() {
     /* Looks like the store, not like a debug screen: the logo bar, then the same
        three-column grid of icons + names the store uses. */
     wrap.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:4px 2px 14px">'
-      + '<img src="/images/logo.png" alt="Golden Store" style="width:34px;height:34px;object-fit:contain">'
+      + '<img src="/images/logo.webp" alt="Golden Store" style="width:34px;height:34px;object-fit:contain">'
       + '<b style="font-size:15px">Golden Store</b></div>'
       + '<div id="gsEmGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px 12px"></div>';
     const grid = wrap.querySelector('#gsEmGrid');
@@ -3488,7 +3488,7 @@ function renderEmergencyCatalogue() {
         card.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;'
           + 'color:inherit;text-decoration:none;text-align:center';
         const img = document.createElement('img');
-        img.src = a.icon_url || '/images/logo.png';
+        img.src = a.icon_url || '/images/logo.webp';
         img.style.cssText = 'width:76px;height:76px;border-radius:20px;object-fit:cover';
         const nm = document.createElement('div');
         nm.textContent = a.name || a.slug;

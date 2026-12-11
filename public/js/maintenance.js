@@ -33,7 +33,7 @@
     var card = node('div', 'gs-maintenance-card');
     var logo = node('div', 'gs-maintenance-logo');
     var img = document.createElement('img');
-    img.setAttribute('src', '/images/logo.png');
+    img.setAttribute('src', '/images/logo.webp');
     img.setAttribute('alt', 'Golden Store');
     img.setAttribute('draggable', 'false');
     logo.appendChild(img);

@@ -189,7 +189,7 @@ function renderHeader(active = '') {
   h.innerHTML = '';
   const inner = el('div', { class: 'container header-inner' },
     el('a', { href: '/', class: 'brand', dir: 'ltr' },
-      el('img', { src: '/images/logo.png', alt: 'Goldenstore' }),
+      el('img', { src: '/images/logo.webp', alt: 'Goldenstore' }),
       el('span', { class: 'brand-text' },
         el('span', null, 'Golden'),
         el('b', null, 'store'),
@@ -222,7 +222,7 @@ function renderFooter() {
   f.innerHTML = '';
   const inner = el('div', { class: 'container footer-inner' },
     el('div', { class: 'brand-mark' },
-      el('img', { src: '/images/logo.png', alt: '' }),
+      el('img', { src: '/images/logo.webp', alt: '' }),
       el('span', null, '© '),
       el('b', { dir: 'ltr' }, STORE.domain),
       el('span', null, ' — المتجر الذهبي للتطبيقات المهكرة'),

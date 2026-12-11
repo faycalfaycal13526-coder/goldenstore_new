@@ -36,7 +36,7 @@
     el('div', { class: 'gs-offline-art' }, [
       el('span', { class: 'gs-offline-art-ring' }),
       el('div', { class: 'gs-offline-logo' }, [
-        el('img', { src: '/images/logo.png', alt: 'Golden Store', draggable: 'false' }),
+        el('img', { src: '/images/logo.webp', alt: 'Golden Store', draggable: 'false' }),
       ]),
       el('span', { class: 'gs-offline-art-glyph' }, [
         icon('globe', 'icon'), el('span', { class: 'gs-offline-art-slash' }),
@@ -71,7 +71,7 @@
   root.appendChild(el('div', { class: 'gs-offline-wrap', 'data-noi18n': '' }, [
     el('header', { class: 'gs-offline-top' }, [
       el('a', { class: 'gs-offline-brand', href: '/' }, [
-        el('img', { src: '/images/logo.png', alt: 'Golden Store' }),
+        el('img', { src: '/images/logo.webp', alt: 'Golden Store' }),
         el('span', null, ['Golden', el('b', null, ['Store'])]),
       ]),
     ]),

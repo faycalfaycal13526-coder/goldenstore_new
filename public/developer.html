@@ -47,7 +47,7 @@
           if (sessionStorage.getItem('gs_build_reload')) return;
           sessionStorage.setItem('gs_build_reload', '1');
           if (location.protocol === 'http:' || location.protocol === 'https:') {
-            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612181');
+            location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'b=202612182');
           }
         } catch (e) {}
       }, 2500);
@@ -171,7 +171,7 @@
               if (!empty) return;
               if (sessionStorage.getItem('gs_rescue_once')) return;
               sessionStorage.setItem('gs_rescue_once', '1');
-              location.replace('/?v=202612181');
+              location.replace('/?v=202612182');
             } catch (e) {}
           }, 6000);
         } catch (e) {}
@@ -197,13 +197,21 @@
           root.appendChild(box);
         } catch (e) {}
       };
-      setTimeout(function () { try { if (!window.Store) notice(); } catch (e) {} }, 4000);
+      /* While the branded cover is up, these watchdogs WAIT: they are for a page that
+         has nothing on it, and the cover is deliberately full of something. Each one
+         starts counting only once the cover is gone. */
+      var whenNoCover = function (fn) {
+        var t = setInterval(function () {
+          if (!document.getElementById('gsBoot')) { clearInterval(t); fn(); }
+        }, 250);
+      };
+      whenNoCover(function () { if (!window.Store) notice(); });
       /* A grey wall that never resolves is as bad as a white page (owner's 21:01
          photo). Ten seconds after the document loaded, if the skeleton is still
          the ONLY thing in #root, the page reloads itself ONCE for that path — the
          CSS and JS are cached by now, so the second attempt is quick. If that also
          ends on the skeleton, the notice above appears instead. */
-      setTimeout(function () {
+      whenNoCover(function () {
         try {
           var root = document.getElementById('root');
           if (!root) return;
@@ -235,7 +243,7 @@
           sessionStorage.setItem(key, '1');
           location.reload();
         } catch (e) {}
-      }, 9000);
+      });
     });
     // any real content removes it
     var kill = function () {
@@ -266,19 +274,32 @@
       /* The cover is only there to avoid a blank first pixel. The moment #root has
          anything painted — even its own branded skeleton — the cover has done its
          job and leaves, so the owner never waits on a splash for data. */
+      /* Owner: a white/empty screen instead of the branded one. The skeleton the
+         markup paints is a CHILD of #root, so the old test («nothing in #root») was
+         already false and this timer alone decided when the cover left — always 2.5 s,
+         whether or not the store had drawn anything. The cover now stays until REAL
+         content exists (a card, a row, a hero, an explicit empty state), which is
+         exactly when the opening screen like HappyMod's is supposed to disappear. */
+      var realContent = function () {
+        return !!root.querySelector('.grid-card, .approw, .applist a, .d-section, .d-hero,'
+          + ' .gs-cat-grid, .dlist a, .empty, .state-empty, .dlm-empty, .gs-settings, h1');
+      };
       var mo = new MutationObserver(function () {
-        if (root.childElementCount > 0) { kill(); mo.disconnect(); }
+        if (realContent()) { kill(); mo.disconnect(); }
       });
       mo.observe(root, { childList: true, subtree: true });
-      if (root.childElementCount > 0) kill();
-      setTimeout(kill, 2500);
+      if (realContent()) { kill(); mo.disconnect(); }
+      /* The safety net is long: if the store never draws, the retry notice already
+         owns the screen (9 s watchdogs below) — the cover must not vanish first and
+         leave the skeleton alone on a black page. */
+      setTimeout(function () { if (!realContent()) return; kill(); mo.disconnect(); }, 20000);
     });
   } catch (e) {}
 })();
 </script>
 
 <script defer src="/js/theme-init.js"></script>
-<script defer src="/js/instant-nav.js?v=202612181"></script>
+<script defer src="/js/instant-nav.js?v=202612182"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d0f">
 <title>المطوّر — Golden Store</title>
@@ -316,10 +337,10 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="/css/play.css?v=202612181">
+<link rel="stylesheet" href="/css/play.css?v=202612182">
 <link rel="preconnect" href="https://goldenstore-api.faycalfaycal13526.workers.dev" crossorigin="use-credentials">
 <link rel="dns-prefetch" href="//goldenstore-api.faycalfaycal13526.workers.dev">
-<link rel="preload" as="style" href="/css/play.css?v=202612181" crossorigin="use-credentials">
+<link rel="preload" as="style" href="/css/play.css?v=202612182" crossorigin="use-credentials">
 </head>
 <body data-page="developer">
 <noscript><div dir="rtl" style="padding:60px 24px;text-align:center;font:600 16px/1.9 system-ui,sans-serif">
@@ -337,12 +358,12 @@
     <div id="devList"></div>
   </div>
 
-  <script defer src="/js/icons.js?v=202612181"></script>
-  <script defer src="/js/store-settings.js?v=202612181"></script>
-  <script defer src="/js/content-i18n.js?v=202612181"></script>
-  <script defer src="/js/lang.js?v=202612181"></script>
-  <script defer src="/js/store.js?v=202612181"></script>
-  <script defer src="/js/notification-hub.js?v=202612181"></script>
-  <script defer src="/js/developer.js?v=202612181"></script>
+  <script defer src="/js/icons.js?v=202612182"></script>
+  <script defer src="/js/store-settings.js?v=202612182"></script>
+  <script defer src="/js/content-i18n.js?v=202612182"></script>
+  <script defer src="/js/lang.js?v=202612182"></script>
+  <script defer src="/js/store.js?v=202612182"></script>
+  <script defer src="/js/notification-hub.js?v=202612182"></script>
+  <script defer src="/js/developer.js?v=202612182"></script>
 </body>
 </html>

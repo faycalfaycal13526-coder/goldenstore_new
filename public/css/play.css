@@ -5018,32 +5018,17 @@ a.tab.active { text-decoration: none; }
   transition: width .22s ease, height .22s ease, border-radius .22s ease;
 }
 
-/* During a download the frame becomes a circle and the logo shrinks inside it, so the
-   ring surrounds the artwork instead of sitting beside it. */
-.d-icon[data-ring="waiting"],
-.d-icon[data-ring="downloading"],
-.d-icon[data-ring="paused"],
-.d-icon[data-ring="ready"] {
-  width: 96px; height: 96px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.d-icon[data-ring="waiting"] img, .d-icon[data-ring="waiting"] .icon,
-.d-icon[data-ring="downloading"] img, .d-icon[data-ring="downloading"] .icon,
-.d-icon[data-ring="paused"] img, .d-icon[data-ring="paused"] .icon,
-.d-icon[data-ring="ready"] img, .d-icon[data-ring="ready"] .icon {
-  width: 68%; height: 68%;      /* owner: «صغّر اللوگو قليلًا بعد عند التنزيل» */
-  border-radius: 22%;
-}
+/* Owner (11 Dec, «أريد الخط فقط بدون دائرة هكذا»): NO circle at all. During a download the
+   logo stays exactly the same size and shape it has when idle, and ONLY a thin arc of
+   light runs around its outer edge. Nothing grows, nothing shrinks, no frame appears. */
 .d-icon .d-ring {
-  position: absolute; inset: 0; width: 100%; height: 100%;
+  position: absolute; inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px);
   transform: rotate(-90deg); pointer-events: none; opacity: 0;
   transition: opacity .18s ease;
 }
-.d-ring-track { fill: none; stroke: var(--line); stroke-width: 2.5; }
+.d-ring-track { fill: none; stroke: transparent; stroke-width: 3; }
 .d-ring-bar {
-  fill: none; stroke: var(--nav); stroke-width: 2.5; stroke-linecap: round;
+  fill: none; stroke: var(--nav); stroke-width: 3; stroke-linecap: round;
   transition: stroke-dashoffset .25s linear;
 }
 .d-icon[data-ring="waiting"] .d-ring,

@@ -2230,6 +2230,13 @@ app.get('/apps/:slug/download', async (c) => {
   // expiry, Range support) fixes every client at once, including an older
   // installed app whose bundled/cached JS still points here.
   const disposition = `attachment; filename="${filename}"`;
+  /* `stream=1` is added by the INSTALLED APP (and by the site's own streaming
+     fetch): those clients read the BODY, they do not want a redirect. Serving
+     the bytes here — on the same connection that asked for them — removes the
+     second TLS handshake that stalled the owner's downloads at ~5%. */
+  if ((c.req.query('stream') || '') === '1') {
+    return serveMediaKey(c, appData.apk_key);
+  }
   // Serve through the edge-cached production media path (fast, resumable, cached
   // at the colo nearest the phone). The r2.dev public URL is a DEVELOPMENT
   // endpoint: uncached and throttled, which made large APK downloads slow.
@@ -3407,9 +3414,13 @@ async function recordDownloadEvent(env: Env, slug: string, platform = 'web') {
    resume them).
    ========================================================================= */
 const MEDIA_FOLDERS = new Set(['icon', 'feature', 'ss', 'vthumb', 'logo', 'screenshots', 'images', 'thumbs', 'apk']);
-app.get('/media/*', async (c) => {
-  const raw = decodeURIComponent(c.req.path.replace(/^\/(?:api\/)?media\//, ''));
-  const key = raw.replace(/^\/+/, '');
+/* Shared by GET /media/* and GET /apps/:slug/download?stream=1. The installed
+ * app asks for `stream=1` itself and reads the body with HttpURLConnection:
+ * answering that with a 302 forced the phone to open a SECOND TLS connection,
+ * and on the owner's network that is where transfers died («التحميل يتوقف
+ * عند 5»). Serving the bytes on the SAME connection removes the second
+ * handshake entirely — same edge-cached path, same Range support. */
+async function serveMediaKey(c: any, key: string): Promise<Response> {
   if (!key || key.includes('..')) return c.json({ error: 'invalid_key' }, 400);
   const folder = key.split('/')[0];
   if (!MEDIA_FOLDERS.has(folder)) return c.json({ error: 'not_found' }, 404);
@@ -3444,13 +3455,23 @@ app.get('/media/*', async (c) => {
     const extra: Record<string, string> = { 'Cache-Control': isApk ? 'public, max-age=86400, stale-while-revalidate=604800' : MEDIA_CACHE };
     if (isApk) extra['Content-Disposition'] = `attachment; filename="${key.split('/').pop() || 'download.apk'}"`;
     const out = c.body(response.body as any, response.status as any, copyHeaders(response.headers, extra));
-    if (cacheKey && !range && response.status === 200) {
+    /* Cloudflare's Cache API refuses objects over ~512 MB. Cloning a multi-GB
+       response only to watch the put fail leaves an abandoned tee branch on
+       the live stream for nothing — big APKs are never cacheable, so they are
+       streamed straight through. */
+    const clen = Number(response.headers.get('content-length') || 0);
+    const puttable = clen > 0 && clen <= 256 * 1024 * 1024;
+    if (cacheKey && !range && response.status === 200 && puttable) {
       try { (c as any).executionCtx?.waitUntil?.(cache.put(cacheKey, out.clone())); } catch { /* cache is best-effort */ }
     }
     return out;
   } catch {
     return c.json({ error: 'media_unavailable' }, 502);
   }
+}
+app.get('/media/*', async (c) => {
+  const raw = decodeURIComponent(c.req.path.replace(/^\/(?:api\/)?media\//, ''));
+  return serveMediaKey(c, raw.replace(/^\/+/, ''));
 });
 
 /* =========================================================================

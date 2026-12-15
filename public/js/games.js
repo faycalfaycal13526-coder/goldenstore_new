@@ -226,13 +226,18 @@
       // Same labelled shelves as the apps page, but games-only groups.
       /* Same continuous grid as the apps page: all 100 game categories in one
        * unbroken 3-column sequence, no headings or separators. */
+      /* Every shelf the owner listed is shown, always and in his order — an empty
+       * one included (owner: «لماذا في فئات الألعاب يوجد 3 فقط؟ أصلح المشكلة»).
+       * Hiding the shelves that hold nothing made his own list look wrong the
+       * moment the shop was small. The row still states its real count. */
+      const shown = categories;
       const row = (c) => el('a', { href: `/search?category=${c.slug}`, class: 'gs-cat-card' },
         el('div', { class: 'gs-cat-ico' }, ico(c.icon, 'icon')),
         el('div', { class: 'gs-cat-nm' }, S.categoryName(c.slug) || t(c.name)),
         el('div', { class: 'gs-cat-sub' }, `${c.count || 0} ${t('لعبة')}`),
       );
       const grid = el('div', { class: 'gs-cat-grid' });
-      categories.forEach((c) => grid.append(row(c)));
+      shown.forEach((c) => grid.append(row(c)));
       content.append(el('div', { class: 'section' }, grid));
     }
   });

@@ -37,7 +37,7 @@ import { COOKIE_NAME, constantTimeEqual, signJwt, verifyJwt } from '../lib/auth.
 import { nowSec, randomId, safeExt, searchTerms, slugify, sanitizeText, sanitizeUrl, safeInt, sha1Hex, sha256Hex, parseYouTubeUrl } from '../lib/utils.js';
 import { DEFAULT_CATEGORIES, APP_CATEGORIES, GAME_CATEGORIES,
   APP_CATEGORY_GROUPS, GAME_CATEGORY_GROUPS, CATEGORY_GROUPS,
-  type App, type Category, type Screenshot } from '../lib/types.js';
+  type App, type Category, type Screenshot, canonicalCategory, CATEGORY_ALIASES } from '../lib/types.js';
 import type { Env } from '../lib/env.js';
 import {
   ratingSnapshot, allVoteAggregates, mergeAggregate, appAliases,
@@ -1886,14 +1886,25 @@ app.get('/categories', async (c) => {
     snap.results?.forEach((r: any) => counts[r.category] = r.c);
     categoriesCache.data = counts; categoriesCache.ts = now;
   }
-  const source = type === 'app' ? APP_CATEGORIES : type === 'game' ? GAME_CATEGORIES : DEFAULT_CATEGORIES;
+  const baseSource = type === 'app' ? APP_CATEGORIES : type === 'game' ? GAME_CATEGORIES : DEFAULT_CATEGORIES;
+  /* Rows saved before the taxonomy was shortened keep their old slug in the
+   * database (game_sniper, camera, money…). Their apps must still be reachable
+   * from the shelf that covers them now, so the old slug's count is added to its
+   * new home before anything is sent to the phone. */
+  const source = baseSource.map((cat) => {
+    let extra = 0;
+    for (const [oldSlug, target] of Object.entries(CATEGORY_ALIASES)) {
+      if (target === cat.slug) extra += counts[oldSlug] || 0;
+    }
+    return extra ? { ...cat, _extra: extra } : cat;
+  });
   const groupSource = type === 'app' ? APP_CATEGORY_GROUPS
     : type === 'game' ? GAME_CATEGORY_GROUPS : CATEGORY_GROUPS;
   // Admin-managed categories are additive and override a static category with
   // the same slug (rename / icon / position), without touching lib/types.ts.
   await ensureConsoleTables(c.env.DB);
   const custom: any = await c.env.DB.prepare('SELECT slug, name, icon, type, position FROM store_categories').all().catch(() => ({ results: [] }));
-  const merged = source.map((cat) => ({ ...cat, count: counts[cat.slug] || 0 }));
+  const merged = source.map((cat: any) => ({ ...cat, count: (counts[cat.slug] || 0) + (cat._extra || 0) }));
   (custom.results || []).forEach((r: any) => {
     if (type === 'app' && r.type === 'game') return;
     if (type === 'game' && r.type === 'app') return;
@@ -1903,7 +1914,14 @@ app.get('/categories', async (c) => {
       group: r.type === 'game' ? 'g_family' : 'custom',
       position: Number(r.position) || 99, count: counts[r.slug] || 0 });
   });
-  merged.sort((a, b) => (a.position || 0) - (b.position || 0));
+  /* The untyped call (used by the dashboard) used to interleave apps and games,
+   * because both lists start at position 1. Order each type on its own instead:
+   * his 32 app shelves in his order, then his 17 game shelves in his order. */
+  const kindRank = (x: any) => (
+    String(x.group || '').startsWith('g_') || String(x.slug || '').startsWith('game_') ? 1 : 0
+  );
+  merged.sort((a, b) => (kindRank(a) - kindRank(b)) || ((a.position || 0) - (b.position || 0)));
+  merged.forEach((m: any) => { delete m._extra; });
   // Groups let the UI show labelled shelves (apps separate from games) instead
   // of one long mixed list. A category with no known group falls back to the
   // last shelf of its own type so nothing is ever dropped from the page.
@@ -1967,7 +1985,7 @@ app.get('/search/suggest', async (c) => {
 
 app.get('/search', async (c) => {
   const q = (c.req.query('q') || '').trim().slice(0, 120);
-  const category = (c.req.query('category') || '').trim().slice(0, 60);
+  const category = canonicalCategory((c.req.query('category') || '').trim().slice(0, 60));
   const type = (c.req.query('type') || '').trim();
   const sort = (c.req.query('sort') || 'recent').trim();
   const minRatingRaw = Number(c.req.query('min_rating') || 0);
@@ -2081,7 +2099,7 @@ async function purgeAppsCache(env: Env): Promise<void> {
 }
 
 app.get('/apps', async (c) => {
-  const q = (c.req.query('q') || '').trim().toLowerCase(), category = (c.req.query('category') || '').trim(), type = (c.req.query('type') || '').trim();
+  const q = (c.req.query('q') || '').trim().toLowerCase(), category = canonicalCategory((c.req.query('category') || '').trim()), type = (c.req.query('type') || '').trim();
   // Invisible direction marks travel with developer names from APK metadata and
   // would break an exact match, so they are stripped before filtering.
   const developer = sanitizeText(c.req.query('developer') || '', 120).replace(/[\u200e\u200f\u061c]/g, '').trim();
@@ -2232,6 +2250,31 @@ app.get('/apps/:slug/download', async (c) => {
   }
   const url = await r2PresignGet(c.env, appData.apk_key, 300, disposition);
   return c.redirect(url);
+});
+
+/* =========================================================================
+   GET /api/apps/:slug/download/count — the download counter itself
+   -------------------------------------------------------------------------
+   apps.downloads used to be bumped ONLY as a side effect of GET /download,
+   but every client now prefers a PERMANENT url (pause/resume, OS-owned
+   transfer) and never visits that redirect — downloads happened all day and
+   the number the owner watches stayed frozen («عدّاد التنزيلات لا يزيد»).
+   So the count is its own endpoint now: the page pings it ONCE when a
+   transfer really starts, no file ever passes through here, and the same
+   per-IP window that guards /download keeps a refresh loop from inflating
+   the number. The analytics row follows the same rule as /download.
+   ========================================================================= */
+app.get('/apps/:slug/download/count', async (c) => {
+  const appData = await getAppBySlug(c.env, c.req.param('slug'));
+  if (!appData) return c.json({ error: 'not_found' }, 404);
+  let counted = false;
+  if (rateLimit(getClientIp(c), `dl:${appData.slug}`, 1, 600)) {
+    await c.env.DB.prepare('UPDATE apps SET downloads = downloads + 1 WHERE id = ?').bind(appData.id).run().catch(() => {});
+    counted = true;
+  }
+  await recordDownloadEvent(c.env, appData.slug, 'web');
+  c.header('Cache-Control', 'no-store');
+  return c.json({ ok: true, counted });
 });
 
 // Stars & Reviews (D1)
@@ -3248,6 +3291,12 @@ const SETTING_DEFAULTS: Record<string, string> = {
   maintenance_duration_minutes: '60', maintenance_end_at: '0',
   update_later_minutes: '60',
   session_days: '7',
+  /* The in-app advertisement. Owner: «استرجع الإعلانات التي حذفتها وأضف زراً في لوحة
+   * التحكم». It was switched off in the app's code with a hard `AD_ENABLED = false`
+   * — a rebuild was needed to change it. It is now a stored setting: flipped from the
+   * dashboard, applied on the next page load, no deploy. */
+  ads_enabled: '1',
+  ads_url: 'https://www.profitableratecpmnetwork.com/q3nni29t?key=f23e7306d9c04fd6816a2df86159c110',
 };
 const SETTING_KEYS = Object.keys(SETTING_DEFAULTS);
 const PUBLIC_SETTINGS = [
@@ -3260,6 +3309,8 @@ const PUBLIC_SETTINGS = [
   'default_type', 'default_category', 'max_upload_mb', 'auto_notify_update',
   'push_enabled', 'quiet_start', 'quiet_end', 'session_days',
   'update_later_minutes',
+  // The ad switch has to reach the app itself, not only the dashboard.
+  'ads_enabled', 'ads_url',
 ];
 async function readAllSettings(env: Env): Promise<Record<string, string>> {
   await ensureInsightsTables(env.DB);
@@ -4420,7 +4471,7 @@ app.post('/admin/apps', async (c) => {
   
   const now = nowSec(), id = randomId();
   await c.env.DB.prepare(`INSERT INTO apps (id, slug, name, name_lower, search_terms, package_name, short_description, description, category, type, developer, version_name, version_code, min_sdk, size_bytes, apk_key, icon_key, feature_key, stars, rating_sum, rating_count, rating, downloads, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)`)
-    .bind(id, slug, sanitizeText(body.name, 200), sanitizeText(body.name, 200).toLowerCase(), JSON.stringify(searchTerms(body.name, body.developer, body.short_description, body.package_name)), sanitizeText(body.package_name, 200), sanitizeText(body.short_description, 500)||null, sanitizeText(body.description, 10000)||null, sanitizeText(body.category, 60)||'other', body.type === 'game' ? 'game' : 'app', sanitizeText(body.developer, 120)||null, sanitizeText(body.version_name, 60)||null, safeInt(body.version_code,0,999999999)||null, safeInt(body.min_sdk,1,99)||null, head ? head.size : 0, apkKey || '', body.icon_key || null, body.feature_key || null, now, now).run();
+    .bind(id, slug, sanitizeText(body.name, 200), sanitizeText(body.name, 200).toLowerCase(), JSON.stringify(searchTerms(body.name, body.developer, body.short_description, body.package_name)), sanitizeText(body.package_name, 200), sanitizeText(body.short_description, 500)||null, sanitizeText(body.description, 10000)||null, canonicalCategory(sanitizeText(body.category, 60)) || 'other', body.type === 'game' ? 'game' : 'app', sanitizeText(body.developer, 120)||null, sanitizeText(body.version_name, 60)||null, safeInt(body.version_code,0,999999999)||null, safeInt(body.min_sdk,1,99)||null, head ? head.size : 0, apkKey || '', body.icon_key || null, body.feature_key || null, now, now).run();
 
   if (Array.isArray(body.screenshot_keys)) {
     for (let j = 0; j < body.screenshot_keys.length; j++) {
@@ -4585,7 +4636,7 @@ app.patch('/admin/apps/:id', async (c) => {
     .bind(
       name, name_lower, search_terms, package_name,
       short_description || null, description || null,
-      has('category') ? sanitizeText(body.category, 60) || old.category : old.category,
+      has('category') ? canonicalCategory(sanitizeText(body.category, 60)) || old.category : old.category,
       has('type') ? (body.type === 'game' ? 'game' : 'app') : old.type,
       developer || null,
       newNameVer || null,

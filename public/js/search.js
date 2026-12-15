@@ -19,11 +19,18 @@
   const DEBOUNCE = 250;
 
   const qs0 = new URLSearchParams(location.search);
+  /* Every shelf card in the shop links here with ?category=<slug>, so the page
+   * has to honour it (owner: the categories are the ones he listed). The slug is
+   * folded into the shelf it belongs to, and only the shelf's ARABIC name is ever
+   * shown — a raw English slug never reaches the visitor. */
+  const canonCat = (v) => (S.canonicalCategorySlug ? S.canonicalCategorySlug(String(v || '').trim().slice(0, 60)) : String(v || '').trim());
   const state = {
     q: (qs0.get('q') || '').trim().slice(0, 120),
     type: ['app', 'game'].indexOf(qs0.get("type")) >= 0 ? qs0.get("type") : '',
+    category: canonCat(qs0.get('category')),
     offset: 0,
   };
+  const catName = () => (state.category ? S.categoryName(state.category) : '');
 
   /* ---------------------- history & trending (real data) ---------------- */
   const HISTORY_KEY = 'gs_search_history';
@@ -234,10 +241,15 @@
 
   function paintHeader() {
     const unit = (one, many) => t(total === 1 ? one : many);
-    head.querySelector('.ms-title').textContent = state.q ? t('نتائج البحث') : t('الأكثر تحميلاً');
+    const shelf = catName();
+    head.querySelector('.ms-title').textContent = shelf
+      ? shelf
+      : (state.q ? t('نتائج البحث') : t('الأكثر تحميلاً'));
     head.querySelector('.ms-count').textContent = state.q
       ? '«' + state.q + '» · ' + S.formatCount(total) + ' ' + unit('نتيجة', 'نتائج')
-      : S.formatCount(total) + ' ' + unit('تطبيق', 'تطبيقات');
+      : (shelf ? t('فئة') + ' · ' : '') + S.formatCount(total) + ' ' +
+        unit(state.category && /^game_/.test(state.category) ? 'لعبة' : 'تطبيق',
+             state.category && /^game_/.test(state.category) ? 'لعبة' : 'تطبيقات');
     clearBtn.classList.toggle('hidden', !state.q);
   }
 
@@ -277,6 +289,7 @@
     const qs = new URLSearchParams({ sort: 'popular', limit: String(PAGE_SIZE), offset: String(state.offset) });
     if (state.q) qs.set('q', state.q);
     if (state.type) qs.set('type', state.type);
+    if (state.category) qs.set('category', state.category);
     try {
       const data = await api('/api/search?' + qs.toString(), { signal: ctrl.signal });
       if (mySeq !== seq) return;
@@ -288,8 +301,9 @@
       if (!apps.length && !append) {
         listEl.textContent = '';
         listEl.append(S.emptyState(
-          state.q ? t('لا توجد نتائج') : t('لا توجد تطبيقات بعد'),
-          state.q ? t('جرّب كلمة أخرى أو تحقّق من الكتابة.') : t('ستظهر التطبيقات هنا فور إضافتها.')
+          state.q ? t('لا توجد نتائج') : (catName() ? t('لا توجد تطبيقات بعد') : t('لا توجد تطبيقات بعد')),
+          state.q ? t('جرّب كلمة أخرى أو تحقّق من الكتابة.')
+            : (catName() ? t('ستظهر التطبيقات هنا فور إضافتها.') : t('ستظهر التطبيقات هنا فور إضافتها.'))
         ));
         moreEl.textContent = '';
         return;
@@ -308,6 +322,7 @@
     const p = new URLSearchParams();
     if (state.q) p.set('q', state.q);
     if (state.type) p.set('type', state.type);
+    if (state.category) p.set('category', state.category);
     const s = p.toString();
     try { history.replaceState(null, '', '/search' + (s ? '?' + s : '')); } catch (e) {}
   }
@@ -315,6 +330,7 @@
   let timer = null;
   input.addEventListener('input', () => {
     state.q = input.value.trim();
+    if (state.q) state.category = '';   // a typed query searches the whole shop
     syncUrl();
     clearTimeout(timer);
     timer = setTimeout(() => run(), DEBOUNCE);   // instant search, no reload
@@ -342,6 +358,7 @@
     const p = new URLSearchParams(location.search);
     state.q = (p.get('q') || '').trim().slice(0, 120);
     state.type = ['app', 'game'].indexOf(p.get("type")) >= 0 ? p.get("type") : '';
+    state.category = state.q ? '' : canonCat(p.get('category'));
     input.value = state.q;
     run();
   });

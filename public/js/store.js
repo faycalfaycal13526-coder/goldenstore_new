@@ -580,7 +580,10 @@ function featureSlide(a) {
   const slide = el('a', { href: `/app?slug=${encodeURIComponent(a.slug)}`, class: 'fc-slide' });
   const media = el('div', { class: 'fc-media' });
   if (a.feature_url) {
-    media.append(el('img', { fetchpriority: 'low', decoding: 'async',  src: a.feature_url, alt: appName(a), loading: 'lazy', decoding: 'async', class: 'fc-media-img' }));
+    /* The hero picture is the first thing anyone looks at: it must NOT be deferred
+       (it used to carry loading="lazy" AND fetchpriority="low", so on a weak line the
+       card sat as an empty dark box). Icons around it stay lazy. */
+    media.append(el('img', { fetchpriority: 'high', decoding: 'async', src: a.feature_url, alt: appName(a), class: 'fc-media-img' }));
   } else {
     media.classList.add('fc-media-fallback');
     media.append(a.icon_url
@@ -938,9 +941,173 @@ function devAttrs(v) {
   const d = String(v || '').replace(/[\u200e\u200f\u061c]/g, '').trim();
   return d ? { 'data-i18n-dev': d } : {};
 }
+/* ── One short taxonomy, many old slugs ───────────────────────────────────────
+ * Owner: «اختصر الفئات … أريد مثل بلاي ستور». The store used to offer 200 slugs;
+ * it now shows 33. An app that was published as «قنص» (game_sniper) must still
+ * read «تصويب» everywhere, so the old slug is resolved to its new home before the
+ * label is chosen — no row has to be re-saved and no card can show a raw slug. */
+const CAT_ALIAS = {
+  // apps → the 32 shelves the owner listed
+  notes: 'productivity', calendar_tasks: 'productivity', scanner: 'productivity',
+  pdf: 'books', files: 'tools', backup: 'tools', cleaner: 'tools', battery: 'tools',
+  automation: 'tools', remote: 'tools', keyboard: 'tools', browsers: 'tools', vpn: 'tools',
+  security: 'tools', antivirus: 'tools', connectivity: 'tools', root: 'tools',
+  emulator: 'tools', gaming_tools: 'tools', messaging: 'communication', email: 'communication',
+  forums: 'social', media: 'entertainment', streaming: 'video', tv: 'video', radio: 'music',
+  podcasts: 'music', camera: 'photography', wallpaper: 'personalization', art: 'art_design',
+  kids: 'parenting', learn: 'education', learning: 'education', dictionaries: 'books',
+  money: 'finance', banking: 'finance', fitness: 'health', lifestyle_apps: 'lifestyle',
+  weather_forecast: 'weather', shopping_online: 'shopping', maps_navigation: 'maps',
+  news_magazines: 'news', libraries: 'libraries_demo', demo: 'libraries_demo',
+  video_editors: 'video', music_audio: 'music', lifestyle: 'lifestyle',
+  // games → the 17 shelves the owner listed
+  game_fighting: 'game_action', game_shooter: 'game_action', game_sniper: 'game_action',
+  game_battle_royale: 'game_action', game_tanks: 'game_action', game_zombie: 'game_action',
+  game_ninja: 'game_action', game_superhero: 'game_action', game_robot: 'game_action',
+  game_platform: 'game_arcade', game_runner: 'game_arcade',
+  game_action_adventure: 'game_adventure', game_role_playing: 'game_rpg',
+  game_story: 'game_adventure', game_horror: 'game_adventure', game_survival: 'game_adventure',
+  game_sandbox: 'game_simulation', game_crafting: 'game_simulation', game_anime: 'game_rpg',
+  game_fantasy: 'game_rpg', game_scifi: 'game_adventure', game_space: 'game_adventure',
+  game_pirate: 'game_adventure', game_dungeon: 'game_rpg', game_detective: 'game_puzzle',
+  game_brain: 'game_puzzle', game_hidden_object: 'game_puzzle', game_escape: 'game_puzzle',
+  game_match3: 'game_puzzle', game_bubble: 'game_puzzle', game_mahjong: 'game_puzzle',
+  game_sudoku: 'game_puzzle', game_memory: 'game_puzzle', game_merge: 'game_puzzle',
+  game_solitaire: 'game_card', game_poker: 'game_card', game_football: 'game_sports',
+  game_basketball: 'game_sports', game_volleyball: 'game_sports', game_tennis: 'game_sports',
+  game_golf: 'game_sports', game_boxing: 'game_sports', game_archery: 'game_sports',
+  game_hunting: 'game_sports', game_skate: 'game_sports', game_billiards: 'game_sports',
+  game_driving: 'game_racing', game_motorbike: 'game_racing', game_offroad: 'game_racing',
+  game_tower_defense: 'game_strategy', game_war: 'game_strategy', game_moba: 'game_strategy',
+  game_medieval: 'game_strategy', game_farming: 'game_simulation', game_city: 'game_simulation',
+  game_tycoon: 'game_simulation', game_flight: 'game_simulation', game_train: 'game_simulation',
+  game_ship: 'game_simulation', game_hospital: 'game_simulation', game_cooking: 'game_simulation',
+  game_parking: 'game_simulation', game_chess: 'game_board', game_domino: 'game_board',
+  game_checkers: 'game_board', game_ludo: 'game_board', game_backgammon: 'game_board',
+  game_crossword: 'game_word', game_letters: 'game_word', game_quiz: 'game_trivia',
+  game_math: 'game_educational', game_family: 'game_casual', game_kids: 'game_educational',
+  game_other: 'game_casual', game_clicker: 'game_casual', game_fishing: 'game_casual',
+  game_fashion: 'game_casual', game_pet: 'game_casual', game_dinosaur: 'game_casual',
+  game_gacha: 'game_casual', game_rhythm: 'game_music', game_piano: 'game_music',
+  game_drawing: 'game_educational',
+  // any older name still resolves to the shelf it belongs to now
+  calculator: 'tools',
+  translator: 'tools',
+  video_players: 'video',
+  photo_editors: 'photography',
+  podcast: 'music',
+  ringtones: 'personalization',
+  movies: 'entertainment',
+  languages: 'education',
+  study: 'education',
+  dictionary: 'books',
+  religion: 'lifestyle',
+  quran: 'books',
+  courses: 'education',
+  crypto: 'finance',
+  investing: 'finance',
+  accounting: 'finance',
+  jobs: 'business',
+  deals: 'shopping',
+  delivery: 'food',
+  realestate: 'home',
+  meditation: 'health',
+  recipes: 'food',
+  house_home: 'home',
+  hotels: 'travel',
+  taxis: 'travel',
+  transport: 'maps',
+  wallpapers: 'personalization',
+  launchers: 'personalization',
+  widgets: 'personalization',
+  icons_packs: 'personalization',
+  themes: 'personalization',
+  system: 'tools',
+  other: 'tools',
+  prayer: 'lifestyle',
+  qibla: 'lifestyle',
+  hadith: 'lifestyle',
+  screen_recorder: 'video',
+  audio_editor: 'music',
+  cloud_storage: 'tools',
+  password: 'tools',
+  wifi_tools: 'tools',
+  qr: 'tools',
+  game_roguelike: 'game_rpg',
+  game_metroidvania: 'game_action',
+  game_blocks: 'game_puzzle',
+  game_2048: 'game_puzzle',
+  game_idle: 'game_casual',
+  game_pinball: 'game_arcade',
+  game_darts: 'game_sports',
+  game_cricket: 'game_sports',
+  game_bowling: 'game_sports',
+  game_bingo: 'game_casino',
+  game_dice: 'game_casino',
+  games: 'game_casual',
+};
+const CAT_SHORT = {
+  "art_design": "الفنون والتصميم",
+  "auto": "السيارات والمركبات",
+  "beauty": "الجمال",
+  "books": "الكتب والمراجع",
+  "business": "الأعمال",
+  "comics": "القصص المصورة",
+  "communication": "الاتصالات",
+  "dating": "المواعدة",
+  "education": "التعليم",
+  "entertainment": "الترفيه",
+  "events": "الفعاليات",
+  "finance": "المالية",
+  "food": "الطعام والشراب",
+  "health": "الصحة واللياقة البدنية",
+  "home": "المنزل",
+  "libraries_demo": "المكتبات والنسخ التجريبية",
+  "lifestyle": "نمط الحياة",
+  "maps": "الخرائط والملاحة",
+  "medical": "الطبية",
+  "music": "الموسيقى والصوت",
+  "news": "الأخبار والمجلات",
+  "parenting": "الأبوة والأمومة",
+  "personalization": "التخصيص",
+  "photography": "التصوير الفوتوغرافي",
+  "productivity": "الإنتاجية",
+  "shopping": "التسوق",
+  "social": "التواصل الاجتماعي",
+  "sports": "الرياضة",
+  "tools": "الأدوات",
+  "travel": "السفر والمعلومات المحلية",
+  "video": "مشغلات الفيديو والمحررات",
+  "weather": "الطقس",
+  "game_action": "الحركة",
+  "game_adventure": "المغامرة",
+  "game_arcade": "الأركيد",
+  "game_board": "الألعاب اللوحية",
+  "game_card": "البطاقات",
+  "game_casino": "الكازينو",
+  "game_casual": "الألعاب غير الرسمية",
+  "game_educational": "التعليمية",
+  "game_music": "الموسيقى",
+  "game_puzzle": "الألغاز",
+  "game_racing": "السباقات",
+  "game_rpg": "تقمص الأدوار",
+  "game_simulation": "المحاكاة",
+  "game_sports": "الرياضة",
+  "game_strategy": "الاستراتيجية",
+  "game_trivia": "الاختبارات",
+  "game_word": "الكلمات",
+};
+function canonicalCategorySlug(slug) {
+  const v = String(slug || '').trim();
+  return CAT_ALIAS[v] || v;
+}
+// The owner's own wording wins: every shelf carries the exact Arabic name he
+// wrote, in his order (owner: «استعمل الفئات التي ذكرتها بالحرف»). CAT_NAMES
+// only covers names that are not (or no longer) on a shelf.
 function categoryName(slug) {
   if (!slug) return '';
-  const known = CAT_NAMES[slug];
+  const canon = canonicalCategorySlug(slug);
+  const known = CAT_SHORT[canon] || CAT_NAMES[canon];
   if (known) return t(known);
   const lookup = window.GSI18N && window.GSI18N.lookup;
   const arKey = typeof lookup === 'function' ? lookup(slug) : null;
@@ -3816,7 +3983,7 @@ window.Store = {
   formatBytes, formatCount, formatNum, formatDate, ratingOf, ratingValue, ratingCountOf, getQuery, toast,
   publicOrigin,
   publicSiteOrigin,
-  posterCard, listRow, gridCard, featureCarousel, categoryName, appName, appNameAttrs,
+  posterCard, listRow, gridCard, featureCarousel, categoryName, canonicalCategorySlug, appName, appNameAttrs,
   spinner, skeletonHome, skeletonDetail, skeletonList, skeletonSimilar, emptyState, errorState,
   topbarSearch, topbarNav, bottomNav, renderSiteFooter, avatarEl, themeToggleBtn, langSwitcherEl, toggleTheme, currentTheme,
   fetchNotifications, notifUnreadCount, notifSeenAt, setNotifSeenAt, openNotifications, loadNotificationsForPage,

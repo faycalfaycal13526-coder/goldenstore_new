@@ -159,6 +159,8 @@
     if (!k || k.length < 2) return null;
     if (CC[k] != null) return CC[k];
     // Shipped table: the catalogue is pre-translated, so it paints instantly.
+    // It is only fetched when a language other than Arabic is in use.
+    if (!window.GS_CONTENT && lang !== 'ar') loadContent();
     var T = window.GS_CONTENT;
     if (T && T[k] && T[k][lang]) return T[k][lang];
     // Unknown strings are queued in small batches instead of one request each.
@@ -390,6 +392,36 @@
     return dictLoading;
   }
   window.__gsLoadDict = loadDict;
+
+  /* ── The catalogue's translations are a file, not a download ─────────────────
+   * `/js/content-i18n.js` is 152 KB of pre-translated app and game text. Every
+   * page used to load and parse it on every visit — on the phone's CPU that is
+   * 200–400 ms of blocked work before the first card, for a table the Arabic
+   * reader (the overwhelming majority) never reads a single row of.
+   *
+   * It is now fetched the first time a translation is actually wanted for a
+   * non-Arabic UI, exactly like the UI dictionary below, and cached for a week.
+   * `__gsLoadContent()` is exposed so a caller can warm it on purpose. */
+  var contentLoading = null;
+  function loadContent() {
+    if (contentLoading) return contentLoading;
+    if (window.GS_CONTENT) return Promise.resolve(window.GS_CONTENT);
+    if (lang === 'ar') return Promise.resolve(null);
+    var base = '/js/content-i18n.js';
+    try { base = new URL('content-i18n.js', SCRIPT_SRC || location.href).href; } catch (e) {}
+    base = base.split('?')[0];
+    var ver = ASSET_VERSION || window.__gsAssetVersion || '';
+    contentLoading = new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = base + '?v=' + encodeURIComponent(ver);
+      s.async = true;
+      s.onload = function () { resolve(window.GS_CONTENT || null); };
+      s.onerror = function () { resolve(null); };
+      document.head.appendChild(s);
+    });
+    return contentLoading;
+  }
+  window.__gsLoadContent = loadContent;
   // Exposed so a test (or a server-rendered page) can hand the dictionary over
   // directly, without waiting for a script tag to load.
   window.__gsAdoptDict = adoptDict;

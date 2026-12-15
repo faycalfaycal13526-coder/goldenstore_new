@@ -299,6 +299,21 @@
     // Web Push token here would give the same phone two OS notifications.
     if (isCapacitorApp()) return;
     if (!isBrowserWithPushSupport()) return;
+    /* The Firebase SDK is no longer downloaded before the first paint (it used to
+     * be three cross-origin requests nothing on the store screen needed). If this
+     * page already has it, the old path runs as before; otherwise we ask for it
+     * now, and `start` is called again the moment it arrives. */
+    if (typeof firebase === 'undefined') {
+      if (!start.__waiting) {
+        start.__waiting = true;
+        window.addEventListener('gs:firebase-ready', function () {
+          start.__waiting = false;
+          try { start(); } catch (e) {}
+        }, { once: true });
+        if (typeof window.__gsLoadFirebase === 'function') window.__gsLoadFirebase();
+      }
+      return;
+    }
     if (!window.GAuth || typeof window.GAuth.onAuthChange !== 'function') return;
 
     watchPermissionChanges();

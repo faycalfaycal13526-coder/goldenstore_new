@@ -2068,6 +2068,10 @@
       { key: 'require_login', label: 'طلب تسجيل الدخول', type: 'toggle' },
       { key: 'notify_new_publications', label: 'إشعار عند نشر عنصر جديد', type: 'toggle' },
     ] },
+    { id: 'ads', label: 'الإعلانات', icon: 'star', fields: [
+      { key: 'ads_enabled', label: 'إظهار الإعلان قبل التنزيل', type: 'toggle' },
+      { key: 'ads_url', label: 'رابط الإعلان', type: 'url' },
+    ] },
     { id: 'notifications', label: 'الإشعارات', icon: 'bell', fields: [
       { key: 'push_enabled', label: 'تفعيل الإشعارات الفورية', type: 'toggle' },
       { key: 'auto_notify_update', label: 'إشعار تلقائي عند تحديث المتجر', type: 'toggle' },
@@ -3535,10 +3539,15 @@
       appCats = a.categories || []; gameCats = g.categories || [];
     } catch (e) { /* fall back to custom-only below */ }
 
-    /* Same presentation as the storefront: one continuous 3-column grid per
-     * type, with NO group headings or dividers breaking the sequence. Only the
-     * two type headers remain, because apps and games must stay distinguishable
-     * when adding or deleting a category. */
+    /* Owner: «عدل لوحة التحكم تبع الفئات». The dashboard shows exactly the
+     * shelves he listed — 32 for apps, 17 for games — with his Arabic names and
+     * in his order, so the panel and the storefront never disagree:
+     *   · the order comes from the server (his order), never from the slug;
+     *   · each row states how many items it holds and whether it is built-in;
+     *   · the server folds every retired slug into the shelf that covers it, so
+     *     an app published under an old name still counts and is never lost. */
+    appCats = appCats.slice().sort((a, b) => (a.position || 0) - (b.position || 0));
+    gameCats = gameCats.slice().sort((a, b) => (a.position || 0) - (b.position || 0));
     function shelf(title, items, kind) {
       const wrap = el('div', { style: { marginBottom: '14px' } });
       wrap.append(el('div', { class: 'panel-head', style: { marginTop: '6px' } },
@@ -3582,7 +3591,7 @@
     }
     draw();
     body.append(
-      phaseHead(t('الفئات'), 'أضف فئات مخصصة أو أعد تسمية فئة موجودة؛ تُدمج تلقائياً مع فئات المتجر الأساسية.'),
+      phaseHead(t('الفئات'), '32 فئة للتطبيقات و17 فئة للألعاب، بالأسماء والترتيب نفسه الذي يظهر للزائر. أضف فئة مخصصة عند الحاجة أو احذف فئة أضفتها أنت، ولا يُفقد أي تطبيق عند الحذف.'),
       el('div', { class: 'admin-dash-grid' },
         el('div', { class: 'panel' },
           el('div', { class: 'panel-head' }, ico('plus', 'icon'), t('إضافة فئة')),
@@ -6500,7 +6509,9 @@
   function categoryField(name, value, typeSelectName) {
     const sel = el('select', { name });
     function populateCats(currentType) {
-      const selected = sel.value || value || 'other';
+      // «other» is not one of the owner's shelves any more: an item without a
+      // category lands on the first shelf of its type, so nothing is orphaned.
+      const selected = sel.value || value || (currentType === 'game' ? 'game_action' : 'art_design');
       sel.innerHTML = '';
       cats.forEach((c) => {
         // Show app categories for apps, game categories for games

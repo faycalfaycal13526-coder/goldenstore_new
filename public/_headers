@@ -1,4 +1,5 @@
 /*
+  Link: </js/store.js>; rel=preload; as=script, </css/play.css>; rel=preload; as=style
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   X-XSS-Protection: 1; mode=block

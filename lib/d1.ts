@@ -1,3 +1,4 @@
+import { CATEGORY_ALIASES } from './types.js';
 import type { Env } from './env.js';
 import type { AppVideo } from './types.js';
 import { nowSec, randomId } from './utils.js';
@@ -34,7 +35,17 @@ export async function listApps(env: Env, opts: ListAppsOptions = {}): Promise<{ 
   const params: any[] = [];
   if (opts.type === 'game') conditions.push("type = 'game'");
   else if (opts.type === 'app') conditions.push("type != 'game'");
-  if (opts.category) { conditions.push('category = ?'); params.push(opts.category); }
+  if (opts.category) {
+    /* The taxonomy was shortened from 100+100 slugs to 33, but rows saved before
+     * that keep their old slug (game_action_adventure, camera, money…). Filtering
+     * on the new slug alone would return NOTHING for them, so the old slug and the
+     * ones it replaced are both accepted: «أكشن» finds the apps published as
+     * «حركة ومغامرة» as well. */
+    const aliases = Object.keys(CATEGORY_ALIASES).filter((k) => CATEGORY_ALIASES[k] === opts.category);
+    const wanted = [opts.category, ...aliases];
+    conditions.push(`category IN (${wanted.map(() => '?').join(',')})`);
+    params.push(...wanted);
+  }
   // Developer names are normalised in the page the same way (trim + strip the
   // invisible RTL marks APK metadata often carries), so an exact match works
   // even though the stored strings are not perfectly clean.
@@ -131,8 +142,11 @@ export async function searchApps(env: Env, opts: SearchAppsOptions = {}): Promis
 
   const category = (opts.category || '').trim();
   if (category && /^[a-z0-9_-]{1,60}$/i.test(category)) {
-    conditions.push('category = ?');
-    params.push(category);
+    // Same as listApps: a short taxonomy must not hide rows saved under an old slug.
+    const aliases = Object.keys(CATEGORY_ALIASES).filter((k) => CATEGORY_ALIASES[k] === category);
+    const wanted = [category, ...aliases];
+    conditions.push(`category IN (${wanted.map(() => '?').join(',')})`);
+    params.push(...wanted);
   }
 
   const type = (opts.type || '').trim();

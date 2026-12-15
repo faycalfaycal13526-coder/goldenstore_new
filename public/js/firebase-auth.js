@@ -21,7 +21,17 @@ var _redirectPending = false;
 function initFirebase() {
   if (_app) return;
   if (typeof firebase === 'undefined') {
-    console.error('Firebase SDK not loaded');
+    /* The SDK now arrives after the first paint (see the late loader in each
+       page), so «not loaded yet» is normal: ask for it and initialise when it
+       lands instead of failing — that is what sign-in and the account badge use. */
+    if (!initFirebase.__waiting) {
+      initFirebase.__waiting = true;
+      window.addEventListener('gs:firebase-ready', function () {
+        initFirebase.__waiting = false;
+        try { initFirebase(); } catch (e) {}
+      }, { once: true });
+      if (typeof window.__gsLoadFirebase === 'function') window.__gsLoadFirebase();
+    }
     return;
   }
   try {

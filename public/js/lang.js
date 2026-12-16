@@ -429,7 +429,63 @@
     return LOOKUP[(text || '').toString().toLowerCase().trim()] || null;
   }
 
+/* Built-in, hand-pinned translations for the owner's store category names (48 shelves x 9 UI languages). Checked BEFORE the on-demand dictionary and before /api/translate so shelf names are correct on the very first paint — no Arabic flash, no network, no cooldown. */
+var BI = {
+  'الفنون والتصميم': { en: 'Arts & Design', fr: 'Arts et design', es: 'Artes y diseño', tr: 'Sanat ve tasarım', de: 'Kunst & Design', pt: 'Artes e design', ru: 'Искусство и дизайн', hi: 'कला और डिज़ाइन', zh: '艺术与设计' },
+  'السيارات والمركبات': { en: 'Auto & Vehicles', fr: 'Voitures et véhicules', es: 'Coches y vehículos', tr: 'Araba ve Araçlar', de: 'Autos & Fahrzeuge', pt: 'Automóveis e veículos', ru: 'Автомобили и транспорт', hi: 'कारें और वाहन', zh: '汽车与车辆' },
+  'الجمال': { en: 'Beauty', fr: 'Beauté', es: 'Belleza', tr: 'Güzellik', de: 'Schönheit', pt: 'Beleza', ru: 'Красота', hi: 'सौंदर्य', zh: '美妆' },
+  'الكتب والمراجع': { en: 'Books & Reference', fr: 'Livres et références', es: 'Libros y referencias', tr: 'Kitaplar ve Referanslar', de: 'Bücher & Nachschlagewerke', pt: 'Livros e referências', ru: 'Книги и справочники', hi: 'किताबें और संदर्भ', zh: '图书与参考' },
+  'الأعمال': { en: 'Business', fr: 'Entreprise', es: 'Negocios', tr: 'İş', de: 'Business', pt: 'Negócios', ru: 'Бизнес', hi: 'व्यापार', zh: '商务' },
+  'القصص المصورة': { en: 'Comics', fr: 'Bandes dessinées', es: 'Cómics', tr: 'Çizgi Romanlar', de: 'Comics', pt: 'Quadrinhos', ru: 'Комиксы', hi: 'कॉमिक्स', zh: '漫画' },
+  'الاتصالات': { en: 'Communication', fr: 'Communication', es: 'Comunicación', tr: 'İletişim', de: 'Kommunikation', pt: 'Comunicação', ru: 'Общение', hi: 'संचार', zh: '通讯' },
+  'المواعدة': { en: 'Dating', fr: 'Rencontres', es: 'Citas', tr: 'Arkadaşlık', de: 'Dating', pt: 'Encontros', ru: 'Знакомства', hi: 'डेटिंग', zh: '约会' },
+  'التعليم': { en: 'Education', fr: 'Éducation', es: 'Educación', tr: 'Eğitim', de: 'Bildung', pt: 'Educação', ru: 'Образование', hi: 'शिक्षा', zh: '教育' },
+  'الترفيه': { en: 'Entertainment', fr: 'Divertissement', es: 'Entretenimiento', tr: 'Eğlence', de: 'Unterhaltung', pt: 'Entretenimento', ru: 'Развлечения', hi: 'मनोरंजन', zh: '娱乐' },
+  'الفعاليات': { en: 'Events', fr: 'Événements', es: 'Eventos', tr: 'Etkinlikler', de: 'Ereignisse', pt: 'Eventos', ru: 'Мероприятия', hi: 'कार्यक्रम', zh: '活动' },
+  'المالية': { en: 'Finance', fr: 'Finance', es: 'Finanzas', tr: 'Finans', de: 'Finanzen', pt: 'Finanças', ru: 'Финансы', hi: 'वित्त', zh: '金融' },
+  'الطعام والشراب': { en: 'Food & Drink', fr: 'Nourriture et boissons', es: 'Comida y bebidas', tr: 'Yemek ve İçecek', de: 'Essen & Trinken', pt: 'Comida e bebidas', ru: 'Еда и напитки', hi: 'भोजन और पेय', zh: '美食与饮品' },
+  'الصحة واللياقة البدنية': { en: 'Health & Fitness', fr: 'Santé et forme', es: 'Salud y forma física', tr: 'Sağlık ve Fitness', de: 'Gesundheit & Fitness', pt: 'Saúde e forma física', ru: 'Здоровье и фитнес', hi: 'स्वास्थ्य और फ़िटनेस', zh: '健康与健身' },
+  'المنزل': { en: 'Home', fr: 'Maison', es: 'Hogar', tr: 'Ev', de: 'Casa', pt: 'Casa', ru: 'Дом', hi: 'घर', zh: '家居' },
+  'المكتبات والنسخ التجريبية': { en: 'Libraries & Demo', fr: 'Bibliothèques et démos', es: 'Bibliotecas y demos', tr: 'Kütüphaneler ve Denemeler', de: 'Bibliotheken & Demo', pt: 'Bibliotecas e demos', ru: 'Библиотеки и демо', hi: 'लाइब्रेरी और डेमो', zh: '库与试用' },
+  'نمط الحياة': { en: 'Lifestyle', fr: 'Mode de vie', es: 'Estilo de vida', tr: 'Yaşam Tarzı', de: 'Lebensstil', pt: 'Estilo de vida', ru: 'Образ жизни', hi: 'जीवन शैली', zh: '生活方式' },
+  'الخرائط والملاحة': { en: 'Maps & Navigation', fr: 'Cartes et navigation', es: 'Mapas y navegación', tr: 'Haritalar ve Gezinme', de: 'Karten & Navigation', pt: 'Mapas e navegação', ru: 'Карты и навигация', hi: 'नक्शे और नेविगेशन', zh: '地图与导航' },
+  'الطبية': { en: 'Medical', fr: 'Médical', es: 'Médico', tr: 'Tıbbi', de: 'Medizin', pt: 'Médico', ru: 'Медицина', hi: 'चिकित्सा', zh: '医疗' },
+  'الموسيقى والصوت': { en: 'Music & Audio', fr: 'Musique et audio', es: 'Música y audio', tr: 'Müzik ve Ses', de: 'Musik & Audio', pt: 'Música e áudio', ru: 'Музыка и аудио', hi: 'संगीत और ऑडियो', zh: '音乐与音频' },
+  'الأخبار والمجلات': { en: 'News & Magazines', fr: 'Actualités et magazines', es: 'Noticias y revistas', tr: 'Haberler ve Dergiler', de: 'Nachrichten & Zeitschriften', pt: 'Notícias e revistas', ru: 'Новости и журналы', hi: 'समाचार और पत्रिकाएँ', zh: '新闻与杂志' },
+  'الأبوة والأمومة': { en: 'Parenting', fr: 'Parentalité', es: 'Crianza y paternidad', tr: 'Ebeveynlik', de: 'Erziehen', pt: 'Paternidade', ru: 'Родительство', hi: 'पालन-पोषण', zh: '育儿' },
+  'التخصيص': { en: 'Personalization', fr: 'Personnalisation', es: 'Personalización', tr: 'Kişiselleştirme', de: 'Personalisierung', pt: 'Personalização', ru: 'Персонализация', hi: 'वैयक्तिकरण', zh: '个性化' },
+  'التصوير الفوتوغرافي': { en: 'Photography', fr: 'Photographie', es: 'Fotografía', tr: 'Fotoğrafçılık', de: 'Fotografie', pt: 'Fotografia', ru: 'Фотография', hi: 'फ़ोटोग्राफ़ी', zh: '摄影' },
+  'الإنتاجية': { en: 'Productivity', fr: 'Productivité', es: 'Productividad', tr: 'Verimlilik', de: 'Produktivität', pt: 'Produtividade', ru: 'Продуктивность', hi: 'उत्पादकता', zh: '效率' },
+  'التسوق': { en: 'Shopping', fr: 'Achats', es: 'Compras', tr: 'Alışveriş', de: 'Einkaufen', pt: 'Compras', ru: 'Покупки', hi: 'खरीदारी', zh: '购物' },
+  'التواصل الاجتماعي': { en: 'Social', fr: 'Réseaux sociaux', es: 'Social', tr: 'Sosyal', de: 'Sozial', pt: 'Social', ru: 'Соцсети', hi: 'सोशल', zh: '社交' },
+  'الرياضة': { en: 'Sports', fr: 'Sport', es: 'Deportes', tr: 'Spor', de: 'Sport', pt: 'Esportes', ru: 'Спорт', hi: 'खेल', zh: '体育' },
+  'الأدوات': { en: 'Tools', fr: 'Outils', es: 'Herramientas', tr: 'Araçlar', de: 'Werkzeuge', pt: 'Ferramentas', ru: 'Инструменты', hi: 'उपकरण', zh: '工具' },
+  'السفر والمعلومات المحلية': { en: 'Travel & Local', fr: 'Voyage et local', es: 'Viajes y locales', tr: 'Seyahat ve Yerel', de: 'Reisen & Lokal', pt: 'Viagem e local', ru: 'Путешествия и локальные', hi: 'यात्रा और स्थानीय', zh: '旅行与本地' },
+  'مشغلات الفيديو والمحررات': { en: 'Video Players & Editors', fr: 'Lecteurs et éditeurs vidéo', es: 'Reproductores y editores de vídeo', tr: 'Video Oynatıcılar ve Düzenleyiciler', de: 'Video-Player & Editoren', pt: 'Reprodutores e editores de vídeo', ru: 'Видеоплееры и редакторы', hi: 'वीडियो प्लेयर और संपादक', zh: '视频播放器与编辑器' },
+  'الطقس': { en: 'Weather', fr: 'Météo', es: 'Tiempo', tr: 'Hava Durumu', de: 'Wetter', pt: 'Tempo', ru: 'Погода', hi: 'मौसम', zh: '天气' },
+  'الحركة': { en: 'Action', fr: 'Action', es: 'Acción', tr: 'Aksiyon', de: 'Ação', pt: 'Ação', ru: 'Экшен', hi: 'एक्शन', zh: '动作' },
+  'المغامرة': { en: 'Adventure', fr: 'Aventure', es: 'Aventura', tr: 'Macera', de: 'Abenteuer', pt: 'Aventura', ru: 'Приключения', hi: 'रोमांच', zh: '冒险' },
+  'الأركيد': { en: 'Arcade', fr: 'Arcade', es: 'Arcade', tr: 'Arcade', de: 'Arcade', pt: 'Arcade', ru: 'Аркада', hi: 'आर्केड', zh: '街机' },
+  'الألعاب اللوحية': { en: 'Board Games', fr: 'Jeux de société', es: 'Juegos de mesa', tr: 'Masa Oyunları', de: 'Brettspiele', pt: 'Jogos de tabuleiro', ru: 'Настольные игры', hi: 'बोर्ड गेम', zh: '桌游' },
+  'البطاقات': { en: 'Card Games', fr: 'Jeux de cartes', es: 'Juegos de cartas', tr: 'Kart Oyunları', de: 'Kartenspiele', pt: 'Jogos de cartas', ru: 'Карточные игры', hi: 'कार्ड गेम', zh: '卡牌游戏' },
+  'الكازينو': { en: 'Casino', fr: 'Casino', es: 'Casino', tr: 'Casino', de: 'Casino', pt: 'Casino', ru: 'Казино', hi: 'कैसीनो', zh: '赌场' },
+  'الألعاب غير الرسمية': { en: 'Casual Games', fr: 'Jeux casual', es: 'Juegos casuales', tr: 'Rahat Oyunlar', de: 'Casual-Spiele', pt: 'Jogos casuais', ru: 'Казуальные игры', hi: 'कैज़ुअल गेम', zh: '休闲游戏' },
+  'التعليمية': { en: 'Educational Games', fr: 'Jeux éducatifs', es: 'Juegos educativos', tr: 'Eğitim Oyunları', de: 'Lernspiele', pt: 'Jogos educativos', ru: 'Образовательные игры', hi: 'शैक्षिक गेम', zh: '教育游戏' },
+  'الموسيقى': { en: 'Music Games', fr: 'Jeux musicaux', es: 'Juegos musicales', tr: 'Müzik Oyunları', de: 'Musikspiele', pt: 'Jogos musicais', ru: 'Музыкальные игры', hi: 'संगीत गेम', zh: '音乐游戏' },
+  'الألغاز': { en: 'Puzzle Games', fr: 'Jeux de puzzle', es: 'Juegos de rompecabezas', tr: 'Bulmaca Oyunları', de: 'Puzzle-Spiele', pt: 'Jogos de puzzle', ru: 'Головоломки', hi: 'पहेली गेम', zh: '拼图游戏' },
+  'السباقات': { en: 'Racing Games', fr: 'Jeux de course', es: 'Juegos de carreras', tr: 'Yarış Oyunları', de: 'Rennspiele', pt: 'Jogos de corrida', ru: 'Гонки', hi: 'रेसिंग गेम', zh: '赛车游戏' },
+  'تقمص الأدوار': { en: 'Role Playing Games', fr: 'Jeux de rôle', es: 'Juegos de rol', tr: 'Rol Oyunları', de: 'Rollenspiele', pt: 'Jogos de RPG', ru: 'Ролевые игры', hi: 'भूमिका निभाने वाले गेम', zh: '角色扮演游戏' },
+  'المحاكاة': { en: 'Simulation Games', fr: 'Jeux de simulation', es: 'Juegos de simulación', tr: 'Simülasyon Oyunları', de: 'Simulationsspiele', pt: 'Jogos de simulação', ru: 'Симуляторы', hi: 'सिमुलेशन गेम', zh: '模拟游戏' },
+  'الاستراتيجية': { en: 'Strategy Games', fr: 'Jeux de stratégie', es: 'Juegos de estrategia', tr: 'Strateji Oyunları', de: 'Strategiespiele', pt: 'Jogos de estratégia', ru: 'Стратегии', hi: 'रणनीति गेम', zh: '策略游戏' },
+  'الاختبارات': { en: 'Trivia Games', fr: 'Jeux de quiz', es: 'Juegos de trivia', tr: 'Bilgi Oyunları', de: 'Quizspiele', pt: 'Jogos de trivia', ru: 'Викторины', hi: 'क्विज़ गेम', zh: '问答游戏' },
+  'الكلمات': { en: 'Word Games', fr: 'Jeux de mots', es: 'Juegos de palabras', tr: 'Kelime Oyunları', de: 'Wortspiele', pt: 'Jogos de palavras', ru: 'Словесные игры', hi: 'शब्द गेम', zh: '文字游戏' },
+};
+var BIN = {}; for (var _bk in BI) BIN[norm(_bk)] = BI[_bk];
+
   function known(core) {
+    // Pinned category names win: instant first paint in every language.
+    var b = BI[core] || BIN[norm(core)];
+    if (b && b[lang]) return b[lang];
     var ov = ON[norm(core)];
     if (ov && ov[lang]) return ov[lang];
     if (cache[core] != null) return cache[core];

@@ -88,7 +88,14 @@
       var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
       if (!a) return;
       var href = a.getAttribute('href') || '';
-      if (href && href.charAt(0) === '/') prefetch({ path: href });
+      if (!href || href.charAt(0) !== '/' || a.target === '_blank') return;
+      /* Same rule as pointerover above: API links are not pages. Without this
+         guard, one tap on «تحميل الآن» first fetched /api/app-update/download
+         as a prefetch (which bumps the counter and follows the redirect into
+         the APK) and then again as the real download — the owner's «عند
+         الضغط يحتسب 2 بدل مرة». Images/js/css are equally pointless here. */
+      if (/^\/(api|images|js|css)\//.test(href)) return;
+      prefetch({ path: href });
     }, { passive: true });
   }
 

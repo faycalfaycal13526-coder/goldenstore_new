@@ -2269,11 +2269,46 @@ app.get('/apps/:slug', async (c) => {
   return c.json({ app: detailApp, screenshots, videos });
 });
 
+/* =========================================================================
+ * The download-count window, shared by GET /download and GET /count —
+ * ATOMICALLY, in D1, across every isolate.
+ * -------------------------------------------------------------------------
+ * Both routes must allow exactly ONE increment per (IP, slug) per 10 minutes.
+ * The guard used to be an in-memory Map inside each isolate: one tap fires the
+ * /count ping and the /download transfer at the same moment, and those two
+ * requests often land on DIFFERENT isolates — each with an empty Map — so both
+ * passed the window and the number jumped by 2 («عند الضغط يحتسب 2 بدل مرة»;
+ * it showed 1 whenever both requests happened to share an isolate). A single
+ * INSERT .. ON CONFLICT statement is serialized by SQLite: whichever claim
+ * runs first wins, the other changes nothing — every press counts exactly once.
+ * ========================================================================= */
+let dlWindowReady = false;
+async function claimDownloadCount(env: Env, ip: string, slug: string): Promise<boolean> {
+  const db: any = (env as any).DB;
+  try {
+    if (!dlWindowReady) {
+      await db.prepare(`CREATE TABLE IF NOT EXISTS dl_window (
+        ip TEXT NOT NULL, slug TEXT NOT NULL, ts INTEGER NOT NULL,
+        PRIMARY KEY (ip, slug))`).run();
+      dlWindowReady = true;
+    }
+    const res = await db.prepare(
+      `INSERT INTO dl_window (ip, slug, ts) VALUES (?, ?, ?)
+       ON CONFLICT(ip, slug) DO UPDATE SET ts = excluded.ts
+       WHERE dl_window.ts <= excluded.ts - 600`
+    ).bind(String(ip || 'unknown').slice(0, 64), String(slug || '').slice(0, 120), nowSec()).run();
+    return Number(res?.meta?.changes || 0) > 0;
+  } catch {
+    dlWindowReady = false;
+    return false; // window unknown ⇒ never inflate the counter
+  }
+}
+
 app.get('/apps/:slug/download', async (c) => {
   const appData = await getAppBySlug(c.env, c.req.param('slug'));
   if (!appData || !appData.apk_key) return c.json({ error: 'apk_not_available' }, 404);
 
-  if (rateLimit(getClientIp(c), `dl:${appData.slug}`, 1, 600)) {
+  if (await claimDownloadCount(c.env, getClientIp(c), appData.slug)) {
     await c.env.DB.prepare('UPDATE apps SET downloads = downloads + 1 WHERE id = ?').bind(appData.id).run().catch(()=>{});
   }
   
@@ -2333,7 +2368,7 @@ app.get('/apps/:slug/download/count', async (c) => {
   const appData = await getAppBySlug(c.env, c.req.param('slug'));
   if (!appData) return c.json({ error: 'not_found' }, 404);
   let counted = false;
-  if (rateLimit(getClientIp(c), `dl:${appData.slug}`, 1, 600)) {
+  if (await claimDownloadCount(c.env, getClientIp(c), appData.slug)) {
     await c.env.DB.prepare('UPDATE apps SET downloads = downloads + 1 WHERE id = ?').bind(appData.id).run().catch(() => {});
     counted = true;
   }
@@ -3322,6 +3357,12 @@ const INSIGHTS_SCHEMA = [
   `ALTER TABLE user_demographics ADD COLUMN email TEXT`,
   `ALTER TABLE user_demographics ADD COLUMN phone TEXT`,
   `ALTER TABLE user_demographics ADD COLUMN age INTEGER`,
+  // One row per (IP, slug): the shared download-count window (see
+  // claimDownloadCount below) — the same 10-minute rule both download
+  // endpoints must obey, kept in D1 so every isolate sees it.
+  `CREATE TABLE IF NOT EXISTS dl_window (
+     ip TEXT NOT NULL, slug TEXT NOT NULL, ts INTEGER NOT NULL,
+     PRIMARY KEY (ip, slug))`,
 ];
 const analyticsReady = new WeakSet<object>();
 /** The same one-time schema pass, but memoised on the DATABASE object.

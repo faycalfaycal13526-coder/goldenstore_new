@@ -14,7 +14,7 @@
       only (Android 13+ POST_NOTIFICATIONS).
    ========================================================================= */
 import type { Env } from './env.js';
-import { nowSec, randomId, sha256Hex } from './utils.js';
+import { nowSec, randomId, sha256Hex, cachedJSON } from './utils.js';
 import {
   messaging, sendWebPush, sendFcmToEntries,
   subscribeTokenToTopic, unsubscribeTokenFromTopic, mapWithConcurrency,
@@ -211,6 +211,22 @@ export async function ensurePushSchema(env: Env): Promise<void> {
    ------------------------------------------------------------------------- */
 export async function backfillDevices(env: Env): Promise<any> {
   const db: any = env.DB;
+  // D1 rows_read guard: this migration only copies rows written by
+  // PRE-unification app versions — every live registration path now writes
+  // push_devices directly, so no new legacy rows can appear. The module flag
+  // in ensurePushSchema only throttles this per isolate, and isolates churn
+  // constantly (616 runs/day ≈ 600K rows_read for identical results). A
+  // persistent marker in push_sync_state limits the pass to once per 24h
+  // (the admin can still trigger topic sync manually, and every registration
+  // path already writes push_devices directly).
+  try {
+    const last: any = await db.prepare(
+      "SELECT updated_at FROM push_sync_state WHERE id = 'backfill'").first();
+    const lastAt = Number(last?.updated_at || 0);
+    if (lastAt && nowSec() - lastAt < 24 * 3600) {
+      return { native: 0, web: 0, overlap_removed: 0, unsubscribed: 0, skipped: true };
+    }
+  } catch { /* push_sync_state not created yet (old database): fall through */ }
   const summary: any = { native: 0, web: 0, overlap_removed: 0, unsubscribed: 0 };
 
   // A token that is in BOTH tables is a browser token registered twice.
@@ -256,6 +272,8 @@ export async function backfillDevices(env: Env): Promise<any> {
       console.warn('[notify] web backfill skipped:', e?.message || String(e)); return null;
     });
   if (w) summary.web = Number(w.meta?.changes ?? w.changes ?? 0);
+  await db.prepare(`INSERT OR REPLACE INTO push_sync_state (id, cursor, updated_at)
+    VALUES ('backfill', '', ?)`).bind(nowSec()).run().catch(() => {});
   return summary;
 }
 
@@ -606,11 +624,18 @@ export async function deleteDeadTokens(env: Env, tokens: string[]): Promise<numb
    Queue: guarantees EVERY eligible token is covered even when the audience
    is larger than one Worker invocation's subrequest budget.
    ------------------------------------------------------------------------- */
-// COALESCE keeps rows created before the consent columns (or with NULL
-// values) eligible — a plain `permission != 'denied'` silently drops NULLs.
-const ELIGIBLE_WHERE = `COALESCE(notifications_enabled, 1) = 1
-  AND COALESCE(permission, 'granted') != 'denied'`;
-const UNSUBSCRIBED_WHERE = `${ELIGIBLE_WHERE} AND COALESCE(topic_subscribed, 0) = 0`;
+// Indexed eligibility filter. The old version wrapped every column in
+// COALESCE so pre-consent NULL rows stayed eligible, but that defeats the
+// index: EXPLAIN QUERY PLAN showed `SCAN fcm_tokens` (~450 rows × 650+
+// calls/day ≈ 300K rows_read burned for nothing). Verified against
+// production on 2026-12-25: fcm_tokens / web_tokens / push_devices contain
+// ZERO NULLs in these columns, and every write path (registration + the
+// backfill INSERT…SELECT) stores COALESCEd values, so a plain predicate can
+// never drop a legacy row. EXPLAIN now yields
+// `SEARCH … USING INDEX idx_fcm_tokens_eligible`.
+const ELIGIBLE_WHERE = `notifications_enabled = 1
+  AND permission != 'denied'`;
+const UNSUBSCRIBED_WHERE = `${ELIGIBLE_WHERE} AND topic_subscribed = 0`;
 
 export async function processPushJob(env: Env, jobId: string, limit = FCM_MAX_DIRECT_PER_SEND): Promise<any> {
   await ensurePushSchema(env);
@@ -697,16 +722,23 @@ export async function syncTopicSubscriptions(
       } else failed++;
     });
 
-    const rest: any = await db.prepare(
-      `SELECT COUNT(*) AS c FROM fcm_tokens WHERE ${UNSUBSCRIBED_WHERE} AND id > ?`,
-    ).bind(cursor).first().catch(() => ({ c: 0 }));
-    if (Number(rest?.c || 0) === 0) { cursor = ''; await writeSyncCursor(env, ''); break; }
+    // D1 rows_read guard: a short batch proves the cursor reached the end of
+    // the keyset — the old `SELECT COUNT(*) … AND id > ?` here rescanned the
+    // remaining rows every 5-minute tick for a number only used to reset the
+    // cursor. Rows read for that bookkeeping alone were ~130K/day.
+    if (list.length < limit) { cursor = ''; await writeSyncCursor(env, ''); break; }
   }
 
-  const total: any = await db.prepare(
-    `SELECT COUNT(*) AS c FROM fcm_tokens WHERE ${UNSUBSCRIBED_WHERE}`,
-  ).first().catch(() => ({ c: 0 }));
-  const remaining = Number(total?.c || 0);
+  // Final "remaining" count: only meaningful when this run actually fetched
+  // something (the cron ticks that find nothing to do used to pay one full
+  // ELIGIBLE scan — ~450 rows — every 5 minutes for an all-zero log line).
+  let remaining = 0;
+  if (fetched > 0) {
+    const total: any = await db.prepare(
+      `SELECT COUNT(*) AS c FROM fcm_tokens WHERE ${UNSUBSCRIBED_WHERE}`,
+    ).first().catch(() => ({ c: 0 }));
+    remaining = Number(total?.c || 0);
+  }
   const result = { fetched, attempted: fetched, subscribed, invalid, failed,
     remaining, rounds, done: remaining === 0 };
   console.log(JSON.stringify({ level: 'info', event: 'push_sync_topics',
@@ -723,6 +755,9 @@ export async function syncTopicSubscriptions(
    Stats / logs
    ------------------------------------------------------------------------- */
 export async function pushTokenStats(env: Env): Promise<any> {
+  // D1 rows_read guard: two aggregate SUM/CASE scans of the token tables per
+  // call; dashboard-only numbers, so 5 minutes of freshness costs nothing.
+  return cachedJSON('push-token-stats', 300_000, async (): Promise<any> => {
   await ensurePushSchema(env);
   const db: any = env.DB;
   const native: any = await db.prepare(`SELECT
@@ -756,10 +791,12 @@ export async function pushTokenStats(env: Env): Promise<any> {
     registrations_24h: Number(recent?.c || 0),
     pending_jobs: Number(jobs?.c || 0),
   };
+  });
 }
 
 /** Numbers to compare against the "1000 registered users" figure. */
 export async function pushDiagnostics(env: Env): Promise<any> {
+  return cachedJSON('push-diag-details', 300_000, async (): Promise<any> => {
   const stats = await pushTokenStats(env);
   const byPlatform: any = await env.DB.prepare(
     'SELECT platform, COUNT(*) AS n FROM fcm_tokens GROUP BY platform ORDER BY n DESC',
@@ -775,6 +812,7 @@ export async function pushDiagnostics(env: Env): Promise<any> {
     by_permission: byPermission.results || [],
     note: 'Firebase Auth users without a row here have NO FCM token on any device and cannot receive push. Tokens can only be created on the device.',
   };
+  });
 }
 
 export async function listPushRegistrations(env: Env, limit = 30): Promise<any[]> {
@@ -862,8 +900,11 @@ export async function resolveUnifiedAudience(
   const db: any = env.DB;
   const modes = ['all', 'uid', 'token', 'platform', 'app', 'active', 'users'];
   const mode = modes.includes(String(segment.mode || 'all')) ? String(segment.mode || 'all') : 'all';
-  let where = `COALESCE(notifications_enabled, 1) = 1
-    AND COALESCE(permission, 'granted') != 'denied' AND token != ''`;
+  // Plain predicates: same reasoning as ELIGIBLE_WHERE above (0 NULLs in
+  // production; writes always store COALESCEd values). Keeps the audience
+  // scan on the index instead of forcing SCAN via COALESCE.
+  let where = `notifications_enabled = 1
+    AND permission != 'denied' AND token != ''`;
   const args: any[] = [];
   if (mode === 'users') {
     const list = Array.from(new Set((segment.uids || []).map((u) => String(u || '').trim()).filter(Boolean))).slice(0, 50);
@@ -1180,6 +1221,11 @@ export async function deliverNotification(
 
 /** Unified status used by the admin Notification Center and support. */
 export async function notificationDiagnostics(env: Env): Promise<any> {
+  // D1 rows_read guard: the delivery-ledger GROUP BY alone touches every
+  // push_delivery row (~70K rows_read per dashboard open on 2026-12-25).
+  // These are diagnostics, not live telemetry: 10-minute freshness is
+  // plenty, so the whole summary is served from the shared result cache.
+  return cachedJSON('push-diag', 600_000, async (): Promise<any> => {
   await ensurePushSchema(env);
   await backfillDevices(env);
   const db: any = env.DB;
@@ -1215,6 +1261,7 @@ export async function notificationDiagnostics(env: Env): Promise<any> {
     legacy: stats,
     note: 'A device is present once in push_devices; push_delivery guarantees one FCM message per notification per device.',
   };
+  });
 }
 
 /** Client receipt (displayed / clicked / dismissed) for real diagnostics. */

@@ -34,7 +34,7 @@ import {
   r2Move, organiseKey,
 } from '../lib/r2.js';
 import { COOKIE_NAME, constantTimeEqual, signJwt, verifyJwt } from '../lib/auth.js';
-import { nowSec, randomId, safeExt, searchTerms, slugify, sanitizeText, sanitizeUrl, safeInt, sha1Hex, sha256Hex, parseYouTubeUrl } from '../lib/utils.js';
+import { nowSec, randomId, safeExt, searchTerms, slugify, sanitizeText, sanitizeUrl, safeInt, sha1Hex, sha256Hex, parseYouTubeUrl, cachedJSON, invalidateCached } from '../lib/utils.js';
 import { DEFAULT_CATEGORIES, APP_CATEGORIES, GAME_CATEGORIES,
   APP_CATEGORY_GROUPS, GAME_CATEGORY_GROUPS, CATEGORY_GROUPS,
   type App, type Category, type Screenshot, canonicalCategory, CATEGORY_ALIASES } from '../lib/types.js';
@@ -404,13 +404,16 @@ async function hiddenSlugs(env: Env): Promise<Set<string>> {
   const rows: any = await env.DB.prepare(
     "SELECT slug FROM app_publication WHERE status = 'draft' OR (status = 'scheduled' AND publish_at > ?)"
   ).bind(nowSec()).all().catch(() => ({ results: [] }));
+  /* PUBLIC_LIST_TTL_MS is 60s (was 3s): drafts change only through console
+     actions, which call invalidatePublicLists() — so the owner never sees a
+     delay, while the per-request re-read (≈2K × 24 rows/day) is gone. */
   const set = new Set<string>((rows.results || []).map((r: any) => String(r.slug)));
   hiddenCache.data = set; hiddenCache.ts = t;
   return set;
 }
 /* 3s: long enough to collapse the 3-4 calls a single page makes, short enough
  * that the console's «نشر»/«ترتيب» is visible immediately afterwards. */
-const PUBLIC_LIST_TTL_MS = 3000;
+const PUBLIC_LIST_TTL_MS = 60_000;
 function invalidatePublicLists() { hiddenCache.data = null; hiddenCache.ts = 0; orderCache.data = null; orderCache.ts = 0; }
 async function consoleOrder(env: Env): Promise<Map<string, number>> {
   const t = Date.now();
@@ -3421,7 +3424,12 @@ const PUBLIC_SETTINGS = [
 async function readAllSettings(env: Env): Promise<Record<string, string>> {
   await ensureInsightsTables(env.DB);
   const out: Record<string, string> = { ...SETTING_DEFAULTS };
-  const rows: any = await env.DB.prepare('SELECT key, value FROM admin_preferences').all().catch(() => ({ results: [] }));
+  // D1 rows_read guard: this settings read sits on EVERY public request
+  // (6,896 executions ≈ 69K rows_read per day on 2026-12-25) and the values
+  // only change when the dashboard saves them — persistSetting() and the
+  // admin save endpoints call invalidateCached('prefs-rows') on write.
+  const rows: any = await cachedJSON('prefs-rows', 30_000, () =>
+    env.DB.prepare('SELECT key, value FROM admin_preferences').all().catch(() => ({ results: [] })));
   (rows.results || []).forEach((r: any) => { if (SETTING_KEYS.includes(String(r.key))) out[String(r.key)] = String(r.value); });
   // Maintenance always has a real end time. Normalise legacy rows and auto-expire.
   await persistSetting(env, 'maintenance_end_at', out, () => {
@@ -3451,6 +3459,7 @@ async function readAllSettings(env: Env): Promise<Record<string, string>> {
 }
 async function persistSetting(env: Env, key: string, out: Record<string, string>, mutate: () => boolean) {
   if (!mutate()) return;
+  invalidateCached('prefs-rows');
   try {
     await env.DB.prepare(`INSERT INTO admin_preferences (key, value, updated_at) VALUES (?, ?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`)
@@ -3680,6 +3689,7 @@ app.patch('/admin/settings', async (c) => {
     if (k in values) saved++;
   }
   invalidateMaintenanceCache();
+  invalidateCached('prefs-rows');
   await recordActivity(c.env, consoleActor(c), `حفظ ${saved} إعداداً`, 'settings');
   return c.json({ ok: true, saved, settings: await readAllSettings(c.env) });
 });
@@ -3687,6 +3697,7 @@ app.post('/admin/settings/reset', async (c) => {
   await ensureInsightsTables(c.env.DB);
   await c.env.DB.prepare('DELETE FROM admin_preferences').run().catch(() => {});
   invalidateMaintenanceCache();
+  invalidateCached('prefs-rows');
   await recordActivity(c.env, consoleActor(c), 'إعادة ضبط الإعدادات', 'settings');
   return c.json({ ok: true, settings: await readAllSettings(c.env) });
 });
@@ -3783,8 +3794,18 @@ const zeroDays = (days: number) => {
   return out;
 };
 app.get('/admin/analytics/insights', async (c) => {
-  await ensureInsightsTables(c.env.DB);
+  // D1 rows_read guard: this page runs ~15 whole-catalogue/chart scans per
+  // open (≈170K rows_read on 2026-12-25). Diagnostics data: 10-minute shared
+  // freshness across all admin sessions; the ?days= window is the cache key.
   const days = [7, 30, 90].includes(Number(c.req.query('days'))) ? Number(c.req.query('days')) : 30;
+  const insights = await cachedJSON(`adm-insights:${days}`, 600_000, () => buildInsights(c.env, days));
+  c.header('Cache-Control', 'no-store');
+  return c.json({ ok: true, ...insights });
+});
+
+async function buildInsights(env: Env, days: number): Promise<Record<string, any>> {
+  const c: any = { env };
+  await ensureInsightsTables(c.env.DB);
   const dayList = zeroDays(days);
   const since = dayList[0];
   const all = async (sql: string, ...bind: any[]) => {
@@ -3834,8 +3855,7 @@ app.get('/admin/analytics/insights', async (c) => {
   const age = AGE_RANGES.map((k) => ({ key: k, count: Number(ageRows.find((r: any) => r.k === k)?.c) || 0 }));
   const gender = GENDERS.map((k) => ({ key: k, count: Number(genderRows.find((r: any) => r.k === k)?.c) || 0 }));
   const settings = await readAllSettings(c.env);
-  c.header('Cache-Control', 'no-store');
-  return c.json({
+  return {
     days, generated_at: nowSec(),
     totals: {
       apps: apps.length, games: types.game.count, downloads: totalDownloads,
@@ -3863,8 +3883,8 @@ app.get('/admin/analytics/insights', async (c) => {
       countries: countryRows.map((r: any) => ({ key: String(r.k), count: Number(r.c) || 0 })),
     },
     activity: activityRows, releases: releaseRows,
-  });
-});
+  };
+}
 
 /* -------------------------------------------------------------------------
    Admin dashboard: live statistics + D1 indexes (2026-11-08)
@@ -3957,9 +3977,17 @@ function lastNDays(n: number): string[] {
 }
 
 app.get('/admin/stats', async (c) => {
-  await ensureAdminIndexes(c.env);
-  await ensureInsightsTables(c.env.DB).catch(() => {});
-  const env: any = c.env;
+  // D1 rows_read guard: the dashboard home runs the whole catalogue +
+  // users + charts per open (collectAdminUsers alone scanned every
+  // push_devices row). Diagnostics data: 10-minute shared freshness.
+  const stats = await cachedJSON('adm-stats', 600_000, () => buildAdminStats(c.env));
+  c.header('Cache-Control', 'no-store');
+  return c.json({ ok: true, ...stats });
+});
+
+async function buildAdminStats(env: any): Promise<Record<string, any>> {
+  await ensureAdminIndexes(env);
+  await ensureInsightsTables(env.DB).catch(() => {});
   const rows = await safeAll(env,
     `SELECT id, slug, name, downloads, size_bytes, icon_key, category, type, created_at, rating
        FROM apps`);
@@ -4020,8 +4048,7 @@ app.get('/admin/stats', async (c) => {
     rating: Number(r.rating || 0), count: Number(r.c || 0),
   }));
 
-  c.header('Cache-Control', 'no-store');
-  return c.json({
+  return {
     // Legacy keys are preserved so older dashboards/tests keep working.
     total_apps, total_downloads, total_size_bytes, top_apps,
     // New live aggregates.
@@ -4030,8 +4057,8 @@ app.get('/admin/stats', async (c) => {
     generated_at: nowSec(),
     source: 'd1-live',
     note: 'All counters are real D1 aggregates. Users = distinct real ids across device/review/support tables; no estimates.',
-  });
-});
+  };
+}
 
 // Searchable, paginated user directory for the admin console. Admin only
 // (covered by /admin/* requireAdmin and the central write guard).
@@ -6888,12 +6915,32 @@ app.notFound((c) => c.json({ error: 'not_found' }, 404));
 app.onError((err, c) => { console.error('[api error]', err); return c.json({ error: 'internal_error' }, 500); });
 
 // Cloudflare Workers module entry: HTTP + Cron Triggers.
+/* The push_delivery exactly-once ledger grows forever, and the diagnostics
+   GROUP BY scans ALL of it (~70K rows_read per dashboard open once it hit
+   39K rows on 2026-12-25). Receipts older than 30 days are dead weight:
+   their notification is gone (or far in the past) and can never be re-sent.
+   Trimmed once a day from the cron via a push_sync_state marker; the same
+   policy was applied manually on 2026-12-25 (39,327 → 9,573 rows). */
+async function trimDeliveryLedger(env: Env): Promise<void> {
+  try {
+    const last: any = await env.DB.prepare(
+      "SELECT updated_at FROM push_sync_state WHERE id = 'ledger-trim'").first();
+    const lastAt = Number(last?.updated_at || 0);
+    if (lastAt && nowSec() - lastAt < 86400) return;
+    await env.DB.prepare(`DELETE FROM push_delivery WHERE notification_id NOT IN (
+      SELECT id FROM notifications WHERE created_at >= ?)`).bind(nowSec() - 30 * 86400).run();
+    await env.DB.prepare(`INSERT OR REPLACE INTO push_sync_state (id, cursor, updated_at)
+      VALUES ('ledger-trim', '', ?)`).bind(nowSec()).run().catch(() => {});
+  } catch { /* housekeeping must never break the cron */ }
+}
+
 export async function scheduled(_controller: any, env: Env, ctx: any) {
   try {
     if (ctx && typeof ctx.waitUntil === 'function') {
       ctx.waitUntil(processScheduledPushes(env));
       ctx.waitUntil(drainDeliveryJobs(env));
       ctx.waitUntil(publishDueApps(env));
+      ctx.waitUntil(trimDeliveryLedger(env));
       // Keep topic membership healthy: subscribe one chunk of still-unsubscribed
       // native devices per tick so announcements use the instant topic path.
       ctx.waitUntil(syncTopicSubscriptions(env, { limit: 100, all: false }));
@@ -6903,6 +6950,7 @@ export async function scheduled(_controller: any, env: Env, ctx: any) {
       await processScheduledPushes(env);
       await drainDeliveryJobs(env);
       await publishDueApps(env);
+      await trimDeliveryLedger(env);
       await syncTopicSubscriptions(env, { limit: 100, all: false });
       await warmStoreContent(env);
       await drainWarmQueue(env);

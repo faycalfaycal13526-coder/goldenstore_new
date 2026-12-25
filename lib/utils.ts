@@ -145,3 +145,63 @@ export function parseYouTubeUrl(input: unknown, kindHint?: unknown): { video_id:
     : `https://www.youtube.com/watch?v=${id}`;
   return { video_id: id, kind, url };
 }
+
+/* ── D1 rows_read protection: two-tier result cache ──────────────────────
+   The free-tier D1 quota counts every row a query touches, and the daily
+   burn was dominated by the SAME few aggregate/scan queries re-running on
+   every request and every isolate cold start. This helper collapses them:
+     1. a per-isolate Map absorbs bursts inside one isolate;
+     2. the Cache API entry survives isolate restarts, so the underlying
+        query runs at most once per TTL *account-wide*, not once per cold
+        start.
+   The timestamp travels INSIDE the payload, so the TTL is exact even when
+   the edge keeps the entry a little longer than its max-age. Only pure
+   reads go through here — anything that writes or must be user-private
+   (per-uid notifications) stays uncached. */
+type _CacheEntry = { ts: number; value: unknown };
+const _memoStore = new Map<string, _CacheEntry>();
+const _CACHE_ORIGIN = 'https://d1cache.internal/';
+
+export async function cachedJSON<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
+  const now = Date.now();
+  const mem = _memoStore.get(key);
+  if (mem && now - mem.ts < ttlMs) return mem.value as T;
+  let cache: any = null;
+  try { cache = (globalThis as any).caches?.default || null; } catch { cache = null; }
+  const cacheUrl = new Request(_CACHE_ORIGIN + key);
+  if (cache) {
+    try {
+      const hit: Response | undefined = await cache.match(cacheUrl);
+      if (hit) {
+        const blob: any = await hit.json().catch(() => null);
+        if (blob && typeof blob.t === 'number' && now - blob.t < ttlMs) {
+          _memoStore.set(key, { ts: blob.t, value: blob.v });
+          return blob.v as T;
+        }
+      }
+    } catch { /* cache read is best-effort */ }
+  }
+  const value = await fn();
+  _memoStore.set(key, { ts: now, value });
+  if (cache) {
+    try {
+      const res = new Response(JSON.stringify({ t: now, v: value }), {
+        headers: { 'content-type': 'application/json', 'cache-control': `max-age=${Math.max(60, Math.ceil(ttlMs / 1000))}` },
+      });
+      await cache.put(cacheUrl, res);
+    } catch { /* cache write is best-effort */ }
+  }
+  return value;
+}
+
+/** Drop cached results (per-isolate memo + Cache API) after a write that
+    makes them stale. Unknown keys are ignored. */
+export function invalidateCached(...keys: string[]): void {
+  for (const key of keys) {
+    _memoStore.delete(key);
+    try {
+      const cache = (globalThis as any).caches?.default;
+      if (cache) cache.delete(new Request(_CACHE_ORIGIN + key));
+    } catch { /* best-effort */ }
+  }
+}

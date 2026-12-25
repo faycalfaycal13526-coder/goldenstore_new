@@ -1,7 +1,7 @@
 import { CATEGORY_ALIASES } from './types.js';
 import type { Env } from './env.js';
 import type { AppVideo } from './types.js';
-import { nowSec, randomId } from './utils.js';
+import { nowSec, randomId, cachedJSON } from './utils.js';
 import {
   ensureReviewTables, appAliases, recomputeAppRating, resolveRatingsApp,
 } from './ratings.js';
@@ -177,6 +177,11 @@ export async function searchApps(env: Env, opts: SearchAppsOptions = {}): Promis
    from what the store actually has. */
 export async function trendingSearches(env: Env, limit = 14): Promise<{ term: string; slug: string; count: number }[]> {
   const n = Math.min(Math.max(Number(limit) || 14, 1), 24);
+  // D1 rows_read guard: the 30-day GROUP BY scans the whole search_queries
+  // table and every term costs one extra apps LIKE lookup (≈393K rows_read
+  // per day on 2026-12-25). Trending is inherently slow-moving: 15 minutes
+  // of freshness keeps the list identical for visitors.
+  return cachedJSON(`trending:${n}`, 900_000, async (): Promise<{ term: string; slug: string; count: number }[]> => {
   /* REAL search activity only: /api/search logs what people actually typed, and
      this reads those rows back. A term is listed only after it was really typed
      FIVE times (owner's rule) — no catalogue filler, nothing hard-coded. */
@@ -207,10 +212,11 @@ export async function trendingSearches(env: Env, limit = 14): Promise<{ term: st
       out.push({ term, slug, count: Number(r.hits) || 0 });
     }
     return out;
-  } catch {
-    // Table missing (older database): honestly report «no trending data yet».
-    return [];
-  }
+    } catch {
+      // Table missing (older database): honestly report «no trending data yet».
+      return [];
+    }
+  });
 }
 
 /** Idempotent schema for the real search log (safe on every deploy). */
@@ -303,10 +309,21 @@ export async function listNotifications(env: Env, limit?: number, uid = ''): Pro
   }
   // Two releases in the same second must still come back newest-first: the
   // console showed the OLD one on top because only created_at was ordered.
-  const sql = `SELECT * FROM notifications WHERE NOT (${privateClause})
-    ORDER BY created_at DESC, rowid DESC${limit ? ' LIMIT ?' : ''}`;
-  const stmt = env.DB.prepare(sql);
-  const result: any = await (limit ? stmt.bind(limit).all() : stmt.all()).catch(() => null);
+  const fetchRows = () => {
+    const sql = `SELECT * FROM notifications WHERE NOT (${privateClause})
+      ORDER BY created_at DESC, rowid DESC${limit ? ' LIMIT ?' : ''}`;
+    const stmt = env.DB.prepare(sql);
+    return (limit ? stmt.bind(limit).all() : stmt.all()).catch(() => null);
+  };
+  // D1 rows_read guard: the public broadcast feed is identical for every
+  // anonymous visitor and polled by the storefront (≈3.5K calls ≈ 105K
+  // rows_read per day on 2026-12-25). 60s matches the route's own
+  // Cache-Control promise; a new notice appears at most one minute late.
+  if (!limit) {
+    const result: any = await fetchRows();
+    return result ? (result.results || []) : legacy();
+  }
+  const result: any = await cachedJSON(`notifs:${limit}`, 60_000, fetchRows).catch(() => null);
   return result ? (result.results || []) : legacy();
 }
 

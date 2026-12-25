@@ -25,8 +25,11 @@ export interface Segment {
   days?: number;            // for 'active'
 }
 
-const ELIGIBLE = `COALESCE(notifications_enabled, 1) = 1
-  AND COALESCE(permission, 'granted') != 'denied'`;
+// Plain predicates so the eligible-token counts use idx_fcm_tokens_eligible
+// (SEARCH) instead of a full-table SCAN through COALESCE. Production verified
+// 0 NULLs in these columns on 2026-12-25; every write stores COALESCEd values.
+const ELIGIBLE = `notifications_enabled = 1
+  AND permission != 'denied'`;
 const ACTIVE_NATIVE = `COALESCE(NULLIF(last_seen_at, 0), updated_at) >= ?`;
 const ACTIVE_WEB = `COALESCE(NULLIF(last_seen_at, 0), updatedAt) >= ?`;
 

@@ -13,7 +13,7 @@ import {
   cancelScheduledPush, processScheduledPushes, recordPushClick, pushHistory,
   followApp, unfollowApp, appFollowerCount, analyticsOverview, resolveAudience,
 } from '../lib/advanced-push.js';
-import { cloudflareUsage as cfUsage, firebaseUsage } from '../lib/usage.js';
+import { cloudflareUsage as cfUsage, firebaseUsage, d1QuotaUsage } from '../lib/usage.js';
 import {
   listApps, getAppBySlug, listScreenshots, listReviews, countReviews,
   getRatingDistribution, listNotifications, getStoreSettings,
@@ -6934,6 +6934,45 @@ async function trimDeliveryLedger(env: Env): Promise<void> {
   } catch { /* housekeeping must never break the cron */ }
 }
 
+/* D1 free-tier quota guard. The counter resets at 00:00 UTC and at 100% the
+   whole store's D1 calls fail, so the cron checks the daily rows_read
+   consumption once an hour and records a dashboard activity alert at 50% and
+   80% (the activity feed is the console's existing, always-visible channel).
+   The last notified level is remembered so each threshold warns exactly once
+   per UTC day, and the state clears when consumption drops back under 50%. */
+async function d1QuotaAlert(env: Env): Promise<void> {
+  try {
+    const last: any = await env.DB.prepare(
+      "SELECT cursor, updated_at FROM push_sync_state WHERE id = 'quota-alert'").first();
+    const lastAt = Number(last?.updated_at || 0);
+    if (lastAt && nowSec() - lastAt < 3600) return;
+    const usage = await d1QuotaUsage(env);
+    await env.DB.prepare(`INSERT OR REPLACE INTO push_sync_state (id, cursor, updated_at)
+      VALUES ('quota-alert', ?, ?)`).bind(String(usage.percent ?? 0), nowSec()).run().catch(() => {});
+    if (!usage.configured || usage.error) {
+      console.warn(JSON.stringify({ level: 'warn', event: 'd1_quota_check', ...usage }));
+      return;
+    }
+    const level = usage.percent >= 80 ? 80 : usage.percent >= 50 ? 50 : 0;
+    const notified = Number(last?.cursor || 0) || 0;
+    if (level === 0) {
+      if (notified > 0) {
+        await recordActivity(env, 'system', 'استهلاك D1 عاد إلى نطاق آمن بعد إعادة التعيين اليومية', 'quota');
+        await env.DB.prepare(`INSERT OR REPLACE INTO push_sync_state (id, cursor, updated_at)
+          VALUES ('quota-alert', '0', ?)`).bind(nowSec()).run().catch(() => {});
+      }
+      return;
+    }
+    if (level > notified) {
+      await recordActivity(env, 'system',
+        `⚠️ استهلاك D1 بلغ ${usage.percent}% من الحد اليومي (${usage.rows_read_today.toLocaleString('en')} من 5,000,000 قراءة صف)`,
+        'quota');
+      console.error(JSON.stringify({ level: 'error', event: 'd1_quota_threshold',
+        percent: usage.percent, rows_read_today: usage.rows_read_today }));
+    }
+  } catch { /* monitoring must never break the cron */ }
+}
+
 export async function scheduled(_controller: any, env: Env, ctx: any) {
   try {
     if (ctx && typeof ctx.waitUntil === 'function') {
@@ -6941,6 +6980,7 @@ export async function scheduled(_controller: any, env: Env, ctx: any) {
       ctx.waitUntil(drainDeliveryJobs(env));
       ctx.waitUntil(publishDueApps(env));
       ctx.waitUntil(trimDeliveryLedger(env));
+      ctx.waitUntil(d1QuotaAlert(env));
       // Keep topic membership healthy: subscribe one chunk of still-unsubscribed
       // native devices per tick so announcements use the instant topic path.
       ctx.waitUntil(syncTopicSubscriptions(env, { limit: 100, all: false }));
@@ -6951,6 +6991,7 @@ export async function scheduled(_controller: any, env: Env, ctx: any) {
       await drainDeliveryJobs(env);
       await publishDueApps(env);
       await trimDeliveryLedger(env);
+      await d1QuotaAlert(env);
       await syncTopicSubscriptions(env, { limit: 100, all: false });
       await warmStoreContent(env);
       await drainWarmQueue(env);

@@ -227,3 +227,58 @@ export async function cloudflareUsage(env: Env, opts: { debug?: boolean; days?: 
     series, config, ...(opts.debug ? { attempts } : { attempts: [] }),
   };
 }
+
+/* ── D1 daily quota monitor ──────────────────────────────────────────────
+   The free plan counts every row a D1 query touches (rows_read) against a
+   5,000,000/day limit that resets at 00:00 UTC; at 100% EVERY D1 query in
+   the store starts failing. Cloudflare offers no native D1 quota alert on
+   this plan, so the worker cron polls this counter and the alert logic in
+   the scheduled handler warns at 50% and 80%. */
+export const D1_DAILY_LIMIT = 5_000_000;
+
+const D1_QUOTA_QUERY = `query GsD1Quota($tag: String!, $from: Time!, $to: Time!) {
+  viewer {
+    accounts(filter: { accountTag: $tag }) {
+      d1QueriesAdaptiveGroups(limit: 1,
+        filter: { datetime_geq: $from, datetime_lt: $to }) {
+        sum { rowsRead rowsWritten }
+        count
+      }
+    }
+  }
+}`;
+
+/** rows_read + rows_written consumed today (UTC) for the bound D1 database. */
+export async function d1QuotaUsage(env: Env): Promise<any> {
+  const empty = { configured: false, rows_read_today: 0, rows_written_today: 0,
+    queries_today: 0, limit: D1_DAILY_LIMIT, percent: 0, source: null as string | null,
+    error: null as string | null };
+  const { token, accountTag } = await cfConfig(env);
+  if (!token || !accountTag) {
+    return { ...empty, error: 'missing_configuration',
+      hint: 'Set CF_API_TOKEN + CF_ACCOUNT_ID worker secrets to enable D1 quota monitoring.' };
+  }
+  const from = new Date();
+  from.setUTCHours(0, 0, 0, 0);
+  const to = new Date();
+  to.setUTCMinutes(to.getUTCMinutes() + 1);
+  try {
+    const r = await cfRequest(token, D1_QUOTA_QUERY, {
+      tag: accountTag, from: from.toISOString(), to: to.toISOString(),
+    });
+    const errors = Array.isArray(r.payload?.errors)
+      ? r.payload.errors.map((e: any) => String(e?.message || e)) : [];
+    const node = r.payload?.data?.viewer?.accounts?.[0]?.d1QueriesAdaptiveGroups?.[0];
+    if (!r.ok || errors.length || !node) {
+      return { ...empty, configured: true, error: errors[0] || `HTTP ${r.status}` };
+    }
+    const rowsRead = Number(node?.sum?.rowsRead || 0);
+    return { ...empty, configured: true, source: 'd1QueriesAdaptiveGroups',
+      rows_read_today: rowsRead,
+      rows_written_today: Number(node?.sum?.rowsWritten || 0),
+      queries_today: Number(node?.count || 0),
+      percent: Math.round((rowsRead / D1_DAILY_LIMIT) * 1000) / 10 };
+  } catch (error: any) {
+    return { ...empty, configured: true, error: String(error?.message || error) };
+  }
+}

@@ -410,6 +410,9 @@
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('PUT', url, true);
+      // A cross-origin console (the app's WebView on the live site) must carry
+      // the admin session cookie; same-origin desktop is unaffected.
+      try { xhr.withCredentials = true; } catch (e) {}
       if (contentType) xhr.setRequestHeader('Content-Type', contentType);
       // Default timeout: 5 min for small files, 30 min for large parts.
       // 0 means no timeout (default for XHR). We set it to ensure uploads
@@ -475,6 +478,61 @@
   function ownOriginPutUrl(key) {
     const base = (window.Store && Store.apiBaseUrl && Store.apiBaseUrl()) || '';
     return `${base}/api/admin/r2/put?key=${encodeURIComponent(key)}`;
+  }
+
+  /* The installed app's WebView runs with CapacitorHttp switched on, and its
+   * XHR interceptor cannot carry a binary Blob body: every image/part PUT died
+   * ON the device as a bare network error while the JSON calls around it sailed
+   * through (2026-12-29: a publish lost 6 pictures — icon, feature, 4
+   * screenshots — to «تعذّر الاتصال بالخادم» while the APK push itself worked).
+   * Inside the shell the bytes therefore ride the transport that demonstrably
+   * works there — the same api() JSON call — base64-encoded onto
+   * /api/admin/r2/put, which now accepts { data_b64, content_type } and serves
+   * the identical key/etag contract. The desktop console keeps the raw XHR. */
+  function nativeConsole() {
+    try {
+      const cap = window.Capacitor;
+      if (cap && (cap.isNative === true
+          || (typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()))) return true;
+      if (window.GSAndroid) return true;
+      const proto = String(location.protocol || '');
+      if (proto === 'capacitor:' || proto === 'file:') return true;
+      const host = String(location.hostname || '');
+      if ((host === 'localhost' || host === '127.0.0.1') && window.GSAndroid) return true;
+    } catch (e) {}
+    return false;
+  }
+  function base64Of(buf) {
+    const bytes = new Uint8Array(buf);
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      out += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+    }
+    return btoa(out);
+  }
+  /* One b64-JSON PUT with retry. 4xx answers are real refusals (session, size,
+   * bad key) — they are rethrown with the same upload_failed_* wording the XHR
+   * path uses so the panel messages stay identical. */
+  async function b64Put(path, blob, contentType, onProgress, maxRetries) {
+    let lastErr = null;
+    for (let attempt = 0; attempt <= (maxRetries || 0); attempt++) {
+      try {
+        const buf = await blob.arrayBuffer();
+        const res = await api(path, {
+          method: 'POST',
+          timeoutMs: 30 * 60 * 1000,
+          body: { data_b64: base64Of(buf), content_type: contentType || 'application/octet-stream' },
+        });
+        if (onProgress) onProgress(1);
+        return res && res.etag ? String(res.etag) : null;
+      } catch (err) {
+        lastErr = err;
+        const st = Number(err && err.status) || 0;
+        if (st >= 400 && st < 500) { err.message = `upload_failed_${st}`; throw err; }
+        if (attempt < (maxRetries || 0)) await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt)));
+      }
+    }
+    throw lastErr || new Error('upload_error');
   }
 
   /* ── STAGING DRAFTS — «لماذا أعيد رفع 40 ميغابايت؟» ───────────────────────
@@ -668,7 +726,11 @@
      * path is used only when the same-origin one cannot work at all. */
     const progress = (loaded, total) => { if (onProgress) onProgress(loaded / total); };
     try {
-      await retryXhrPut(ownOriginPutUrl(key), file, contentType, progress, 2, 30 * 60 * 1000);
+      if (nativeConsole()) {
+        await b64Put(ownOriginPutUrl(key), file, contentType, null, 2);
+      } else {
+        await retryXhrPut(ownOriginPutUrl(key), file, contentType, progress, 2, 30 * 60 * 1000);
+      }
     } catch (ownErr) {
       /* SPEED: the presigned PUT is NOT attempted first any more — that sent
        * every byte across the bucket's region twice on a slow link. It stays as
@@ -677,6 +739,9 @@
        * work breaks. A 4xx from our own route is a real refusal and is reported
        * as-is instead of being masked by a second attempt. */
       if (/_4\d\d$/.test(String(ownErr && ownErr.message))) throw ownErr;
+      /* In the shell the bucket fallback uses the same broken XHR transport —
+       * retrying it just wastes the owner's time; the JSON path IS the fix. */
+      if (nativeConsole()) throw ownErr;
       await retryXhrPut(url, file, contentType, progress, 2, 30 * 60 * 1000);
     }
     return trackUploaded(key, kind);
@@ -856,7 +921,11 @@
              * bucket, no cross-origin visibility gap. The part number and the
              * upload id travel with it, so the Worker writes the same part the
              * signed URL would have written. */
-            etag = await retryXhrPut(partPutUrl(key, uploadId, partNum), chunk, null, (loaded) => {
+            etag = nativeConsole()
+              ? await b64Put(partPutUrl(key, uploadId, partNum), chunk, null, () => {
+                  if (onProgress) onProgress((doneBytes + (end - start)) / file.size);
+                }, 2)
+              : await retryXhrPut(partPutUrl(key, uploadId, partNum), chunk, null, (loaded) => {
               if (onProgress) onProgress((doneBytes + loaded) / file.size);
             }, 1, 10 * 60 * 1000).catch(async (ownErr) => {
               if (/_4\d\d$/.test(String(ownErr && ownErr.message))) throw ownErr;
@@ -5624,6 +5693,11 @@
             const key = await r2Upload(file, kind, slugHint, (r) => (kind === 'icon' ? iconDz : kind === 'feature' ? featDz : ssDz).setProgress(idx, r));
             await call(key);
           } catch (e) {
+            /* Same server-side trace the multipart path already leaves — the
+             * next picture failure is diagnosable without the phone. */
+            reportUploadDiag({ phase: 'publish', step: kind, app: data.name,
+              msg: String(e && e.message || e), status: Number(e && e.status) || 0,
+              last_xhr: __lastXhrFail });
             imageTrouble.push({ kind, message: publishErrorText(e, kind === 'screenshot' ? 'screenshots' : kind, data.name) });
           }
         };

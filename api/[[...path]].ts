@@ -5771,8 +5771,29 @@ app.all('/admin/r2/put', async (c) => {
     const key = String(c.req.query('key') || '').trim();
     if (!validR2Key(key)) return c.json({ error: 'invalid_key' }, 400);
     if (c.req.method === 'OPTIONS') return c.body(null, 204);
-    const body = await c.req.arrayBuffer();
-    if (!body || !body.byteLength) return c.json({ error: 'empty_body' }, 400);
+    /* The installed app's WebView runs with CapacitorHttp enabled, which
+     * intercepts XMLHttpRequest and cannot carry a binary Blob body — every
+     * image/part PUT died in the device as «تعذّر الاتصال بالخادم» (2026-12-29,
+     * 6 images lost). The console therefore sends the SAME upload as base64
+     * JSON through the transport that already works in the app (api() →
+     * CapacitorHttp). Same key / upload_id / part query contract, same
+     * responses; a 10 MB part becomes a ~13.3 MB JSON body, well under
+     * UPLOAD_BODY_LIMIT. The raw binary PUT stays for the desktop console. */
+    let body: ArrayBuffer;
+    let putContentType = c.req.header('content-type') || 'application/octet-stream';
+    if (putContentType.toLowerCase().includes('application/json')) {
+      const payload: any = await c.req.json().catch(() => null);
+      const b64 = String(payload?.data_b64 || '');
+      if (!b64) return c.json({ error: 'empty_body' }, 400);
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      body = bytes.buffer;
+      putContentType = String(payload?.content_type || 'application/octet-stream');
+    } else {
+      body = await c.req.arrayBuffer();
+      if (!body || !body.byteLength) return c.json({ error: 'empty_body' }, 400);
+    }
     // A part of a large file (any APK over 10 MB) carries its upload id and
     // part number; a whole small file does not.
     const uploadId = c.req.query('upload_id');
@@ -5787,7 +5808,7 @@ app.all('/admin/r2/put', async (c) => {
       c.header('ETag', etag);
       return c.json({ ok: true, key, part: partNumber, etag });
     }
-    await r2PutObject(c.env, key, body, c.req.header('content-type') || 'application/octet-stream');
+    await r2PutObject(c.env, key, body, putContentType);
     const head = await r2Head(c.env, key);
     if (!head) return c.json({ error: 'write_not_visible', key }, 502);
     return c.json({ ok: true, key, size: head.size });

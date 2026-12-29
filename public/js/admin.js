@@ -726,8 +726,16 @@
      * path is used only when the same-origin one cannot work at all. */
     const progress = (loaded, total) => { if (onProgress) onProgress(loaded / total); };
     try {
+      /* In the shell the bytes go as base64 JSON first (the transport that
+       * demonstrably works there); the raw XHR chain stays underneath as a
+       * safety net for a transient bridge failure. Desktop: XHR as before. */
       if (nativeConsole()) {
-        await b64Put(ownOriginPutUrl(key), file, contentType, null, 2);
+        try {
+          await b64Put(ownOriginPutUrl(key), file, contentType, null, 2);
+        } catch (b64Err) {
+          if (/_4\d\d$/.test(String(b64Err && b64Err.message))) throw b64Err;
+          await retryXhrPut(ownOriginPutUrl(key), file, contentType, progress, 2, 30 * 60 * 1000);
+        }
       } else {
         await retryXhrPut(ownOriginPutUrl(key), file, contentType, progress, 2, 30 * 60 * 1000);
       }
@@ -739,9 +747,6 @@
        * work breaks. A 4xx from our own route is a real refusal and is reported
        * as-is instead of being masked by a second attempt. */
       if (/_4\d\d$/.test(String(ownErr && ownErr.message))) throw ownErr;
-      /* In the shell the bucket fallback uses the same broken XHR transport —
-       * retrying it just wastes the owner's time; the JSON path IS the fix. */
-      if (nativeConsole()) throw ownErr;
       await retryXhrPut(url, file, contentType, progress, 2, 30 * 60 * 1000);
     }
     return trackUploaded(key, kind);
@@ -921,20 +926,23 @@
              * bucket, no cross-origin visibility gap. The part number and the
              * upload id travel with it, so the Worker writes the same part the
              * signed URL would have written. */
-            etag = nativeConsole()
-              ? await b64Put(partPutUrl(key, uploadId, partNum), chunk, null, () => {
-                  if (onProgress) onProgress((doneBytes + (end - start)) / file.size);
-                }, 2)
-              : await retryXhrPut(partPutUrl(key, uploadId, partNum), chunk, null, (loaded) => {
+            const partProgress = (loaded) => {
               if (onProgress) onProgress((doneBytes + loaded) / file.size);
-            }, 1, 10 * 60 * 1000).catch(async (ownErr) => {
+            };
+            etag = await (nativeConsole()
+              ? b64Put(partPutUrl(key, uploadId, partNum), chunk, null, () => {
+                  partProgress(end - start);
+                }, 2).catch(async (b64Err) => {
+                  if (/_4\d\d$/.test(String(b64Err && b64Err.message))) throw b64Err;
+                  // Bridge hiccup: the old XHR chain gets one more chance.
+                  return retryXhrPut(partPutUrl(key, uploadId, partNum), chunk, null, partProgress, 1, 10 * 60 * 1000);
+                })
+              : retryXhrPut(partPutUrl(key, uploadId, partNum), chunk, null, partProgress, 1, 10 * 60 * 1000).catch(async (ownErr) => {
               if (/_4\d\d$/.test(String(ownErr && ownErr.message))) throw ownErr;
               // The bucket route stays as the fallback for anything the Worker
               // cannot carry (a very large part, an old deployment).
-              return retryXhrPut(pending[i].url, chunk, null, (loaded) => {
-                if (onProgress) onProgress((doneBytes + loaded) / file.size);
-              }, 3, 10 * 60 * 1000);
-            });
+              return retryXhrPut(pending[i].url, chunk, null, partProgress, 3, 10 * 60 * 1000);
+            }));
             break;
           } catch (e) {
             // 403 = this part's signed URL expired mid-upload. Get a fresh one

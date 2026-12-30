@@ -518,11 +518,28 @@
     for (let attempt = 0; attempt <= (maxRetries || 0); attempt++) {
       try {
         const buf = await blob.arrayBuffer();
-        const res = await api(path, {
-          method: 'POST',
-          timeoutMs: 30 * 60 * 1000,
-          body: { data_b64: base64Of(buf), content_type: contentType || 'application/octet-stream' },
-        });
+        const payload = { data_b64: base64Of(buf), content_type: contentType || 'application/octet-stream' };
+        let res = null;
+        try {
+          res = await api(path, { method: 'POST', timeoutMs: 30 * 60 * 1000, body: payload });
+        } catch (capErr) {
+          /* The native bridge that carries every JSON call can itself hiccup on
+           * a large string or a busy moment. A dead-status failure gets one
+           * plain-fetch second chance from the WebView (CORS already allows the
+           * shell origins, and both transports share the session cookie). A
+           * real 4xx/5xx answer is rethrown untouched. */
+          const capSt = Number(capErr && capErr.status) || 0;
+          if (capSt || !nativeConsole()) throw capErr;
+          const base = (window.Store && Store.apiBaseUrl && Store.apiBaseUrl()) || '';
+          const raw = await fetch(base + path, {
+            method: 'POST', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await raw.json().catch(() => null);
+          if (!raw.ok) { const e2 = new Error(`upload_failed_${raw.status}`); e2.status = raw.status; throw e2; }
+          res = data;
+        }
         if (onProgress) onProgress(1);
         return res && res.etag ? String(res.etag) : null;
       } catch (err) {
@@ -5696,18 +5713,37 @@
         // Post-upload verification notes: reported to the owner, never a reason
         // to hide an app whose files are already in the bucket.
         const verifyWarnings = [];
+        /* A weak Wi-Fi moment must not abort a whole publish: the diagnostics
+         * from 2026-12-30 show a short network blip failing the icon and the
+         * feature while the big APK around them sailed through — the owner had
+         * to reopen the draft and re-send the pictures by hand. Transient
+         * failures (dead network, timeout, 5xx) now retry the whole
+         * upload+attach step twice more before the draft fallback kicks in;
+         * pictures are tiny, so the extra attempts cost seconds. */
+        const transientUploadError = (e) => {
+          const st = Number(e && e.status) || 0;
+          return st >= 500 || st === 0
+            || /(upload_timeout|upload_error|network)/i.test(String((e && e.message) || ''));
+        };
         const attach = async (kind, file, idx, list, call) => {
-          try {
-            const key = await r2Upload(file, kind, slugHint, (r) => (kind === 'icon' ? iconDz : kind === 'feature' ? featDz : ssDz).setProgress(idx, r));
-            await call(key);
-          } catch (e) {
-            /* Same server-side trace the multipart path already leaves — the
-             * next picture failure is diagnosable without the phone. */
-            reportUploadDiag({ phase: 'publish', step: kind, app: data.name,
-              msg: String(e && e.message || e), status: Number(e && e.status) || 0,
-              last_xhr: __lastXhrFail });
-            imageTrouble.push({ kind, message: publishErrorText(e, kind === 'screenshot' ? 'screenshots' : kind, data.name) });
+          let lastErr = null;
+          for (let attempt = 0; attempt <= 2; attempt++) {
+            try {
+              const key = await r2Upload(file, kind, slugHint, (r) => (kind === 'icon' ? iconDz : kind === 'feature' ? featDz : ssDz).setProgress(idx, r));
+              await call(key);
+              return;
+            } catch (e) {
+              lastErr = e;
+              if (!transientUploadError(e) || attempt === 2) break;
+              await new Promise((r) => setTimeout(r, attempt === 0 ? 2000 : 6000));
+            }
           }
+          /* Same server-side trace the multipart path already leaves — the
+           * next picture failure is diagnosable without the phone. */
+          reportUploadDiag({ phase: 'publish', step: kind, app: data.name,
+            msg: String(lastErr && lastErr.message || lastErr), status: Number(lastErr && lastErr.status) || 0,
+            last_xhr: __lastXhrFail });
+          imageTrouble.push({ kind, message: publishErrorText(lastErr, kind === 'screenshot' ? 'screenshots' : kind, data.name) });
         };
         const iconFiles = iconDz.getFiles();
         if (iconFiles.length) {
@@ -5725,10 +5761,23 @@
         const ssKeys = [];
         for (let i = 0; i < ssFiles.length; i++) {
           step = 'screenshots';
-          try {
-            ssKeys.push(await r2Upload(ssFiles[i], 'screenshot', slugHint, (r) => ssDz.setProgress(i, r)));
-          } catch (e) {
-            imageTrouble.push({ kind: 'screenshot', message: publishErrorText(e, 'screenshots', data.name) });
+          let lastSsErr = null;
+          for (let attempt = 0; attempt <= 2; attempt++) {
+            try {
+              ssKeys.push(await r2Upload(ssFiles[i], 'screenshot', slugHint, (r) => ssDz.setProgress(i, r)));
+              lastSsErr = null;
+              break;
+            } catch (e) {
+              lastSsErr = e;
+              if (!transientUploadError(e) || attempt === 2) break;
+              await new Promise((r) => setTimeout(r, attempt === 0 ? 2000 : 6000));
+            }
+          }
+          if (lastSsErr) {
+            reportUploadDiag({ phase: 'publish', step: 'screenshot', app: data.name, index: i,
+              msg: String(lastSsErr && lastSsErr.message || lastSsErr), status: Number(lastSsErr && lastSsErr.status) || 0,
+              last_xhr: __lastXhrFail });
+            imageTrouble.push({ kind: 'screenshot', message: publishErrorText(lastSsErr, 'screenshots', data.name) });
           }
         }
         if (ssKeys.length) {

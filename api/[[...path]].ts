@@ -2816,7 +2816,14 @@ app.post('/setup-r2-cors', async (c) => {
   if (!setupPass) return c.json({ error: 'server_misconfigured', message: 'ADMIN_PASSWORD is not set' }, 500);
   if (!constantTimeEqual(String(c.req.header('x-admin-password') || ''), setupPass)) return c.json({ error: 'unauthorized' }, 401);
   try {
-    await r2ConfigureCors(c.env, (c.env.ALLOWED_ORIGINS || '').split(',').map(o=>o.trim()).filter(Boolean));
+    // The installed app's WebView (https://localhost / capacitor://) uploads
+    // through the same-origin Worker route, but its LAST-RESORT path is a
+    // direct presigned PUT to the bucket — without these origins every such
+    // fallback died as a bare CORS «network» error inside the app.
+    await r2ConfigureCors(c.env, [
+      ...(c.env.ALLOWED_ORIGINS || '').split(',').map((o: string) => o.trim()).filter(Boolean),
+      'https://localhost', 'capacitor://localhost', 'http://localhost',
+    ]);
     return c.json({ ok: true });
   } catch { return c.json({ error: 'failed' }, 500); }
 });
@@ -5884,8 +5891,12 @@ app.get('/admin/publish/doctor', async (c) => {
  * be used from the panel at all. The admin JWT is already verified by the write
  * guard; nothing else is needed to apply the bucket's CORS rule. */
 app.post('/admin/r2/cors', async (c) => {
+  /* Native shell origins ride along so the app's last-resort bucket path works. */
   try {
-    const origins = (c.env.ALLOWED_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
+    const origins = [
+      ...(c.env.ALLOWED_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean),
+      'https://localhost', 'capacitor://localhost', 'http://localhost',
+    ];
     await r2ConfigureCors(c.env, origins);
     await recordActivity(c.env, consoleActor(c), 'ضُبطت قواعد CORS للحاوية', 'publish');
     return c.json({ ok: true, origins, methods: ['GET', 'PUT', 'POST', 'HEAD', 'DELETE'] });

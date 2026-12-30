@@ -5725,6 +5725,7 @@
           return st >= 500 || st === 0
             || /(upload_timeout|upload_error|network)/i.test(String((e && e.message) || ''));
         };
+        const failedUploads = [];
         const attach = async (kind, file, idx, list, call) => {
           let lastErr = null;
           for (let attempt = 0; attempt <= 2; attempt++) {
@@ -5743,6 +5744,7 @@
           reportUploadDiag({ phase: 'publish', step: kind, app: data.name,
             msg: String(lastErr && lastErr.message || lastErr), status: Number(lastErr && lastErr.status) || 0,
             last_xhr: __lastXhrFail });
+          failedUploads.push({ kind, file });
           imageTrouble.push({ kind, message: publishErrorText(lastErr, kind === 'screenshot' ? 'screenshots' : kind, data.name) });
         };
         const iconFiles = iconDz.getFiles();
@@ -5777,6 +5779,7 @@
             reportUploadDiag({ phase: 'publish', step: 'screenshot', app: data.name, index: i,
               msg: String(lastSsErr && lastSsErr.message || lastSsErr), status: Number(lastSsErr && lastSsErr.status) || 0,
               last_xhr: __lastXhrFail });
+            failedUploads.push({ kind: 'screenshot', file: ssFiles[i] });
             imageTrouble.push({ kind: 'screenshot', message: publishErrorText(lastSsErr, 'screenshots', data.name) });
           }
         }
@@ -5816,9 +5819,66 @@
          * item stays a safe draft (APK kept) and the owner finishes it from edit —
          * visitors never see a published page with blank images. */
         if (imageTrouble.length) {
-          toast(`حُفظ التطبيق وملفه كمسودة، لكن ${imageTrouble.length} من الصور لم تُرفع: `
-            + imageTrouble.map((x) => x.message).filter((m, i2, a2) => a2.indexOf(m) === i2).join(' — ')
-            + ' — افتح التطبيق وأعد رفع الصور ثم انشره.', 'error');
+          toast(`حُفظ التطبيق وملفه كمسودة، لكن ${imageTrouble.length} من الصور لم تُرفع (الشبكة). `
+            + 'ستُعاد إرسالها تلقائيًا عند عودة الاتصال — حتى 15 دقيقة. لا تغلق الصفحة، '
+            + 'أو أعد الرفع يدويًا من شاشة التعديل متى شئت.', 'error');
+          /* The 2026-12-30 traces show a whole publish lost to a Wi-Fi blip
+           * that outlasted three quick retries. Once the app row exists, a
+           * background pass keeps re-sending ONLY the failed pictures when a
+           * connectivity ping succeeds, then finishes the publish by itself —
+           * the owner never re-picks the files. Capped at 15 minutes. */
+          (async () => {
+            const startMs = Date.now();
+            const ping = async () => {
+              try {
+                const base = (window.Store && Store.apiBaseUrl && Store.apiBaseUrl()) || '';
+                const ctrl = new AbortController();
+                const tmr = setTimeout(() => ctrl.abort(), 8000);
+                const r = await fetch(base + '/api/settings', { cache: 'no-store', signal: ctrl.signal });
+                clearTimeout(tmr);
+                return r.ok;
+              } catch (e) { return false; }
+            };
+            let attemptNo = 0;
+            while (Date.now() - startMs < 15 * 60 * 1000) {
+              await new Promise((r) => setTimeout(r, 30000));
+              if (navigator.onLine === false) continue;
+              if (!(await ping())) continue;
+              attemptNo++;
+              const still = [];
+              for (const item of failedUploads) {
+                try {
+                  if (item.kind === 'icon') {
+                    const key = await r2Upload(item.file, 'icon', slugHint, null);
+                    await api(`/api/admin/apps/${newId}/icon`, { method: 'POST', body: { icon_key: key } });
+                  } else if (item.kind === 'feature') {
+                    const key = await r2Upload(item.file, 'feature', slugHint, null);
+                    await api(`/api/admin/apps/${newId}/feature`, { method: 'POST', body: { feature_key: key } });
+                  } else {
+                    ssKeys.push(await r2Upload(item.file, 'screenshot', slugHint, null));
+                  }
+                } catch (e) { still.push(item); }
+              }
+              if (still.length) { toast(`إعادة إرسال الصور: نجحت ${failedUploads.length - still.length} من ${failedUploads.length} — تُعاد المحاولة…`, 'info'); failedUploads.length = 0; failedUploads.push(...still); continue; }
+              if (ssKeys.length) {
+                try { await api(`/api/admin/apps/${newId}/screenshots`, { method: 'POST', timeoutMs: 120000, body: { screenshot_keys: ssKeys } }); }
+                catch (e) { continue; }
+              }
+              try {
+                const pub = await api(`/api/admin/apps/${newId}/publish`, { method: 'POST', timeoutMs: 60000 });
+                toast(`اكتمل نشر «${data.name}» بعد عودة الاتصال تلقائيًا`, 'success');
+                activeTab = `edit:${newId}`;
+                renderApp();
+                return;
+              } catch (e) {
+                toast(`اكتملت صور «${data.name}» — افتحه من القائمة واضغط نشر.`, 'info');
+                activeTab = `edit:${newId}`;
+                renderApp();
+                return;
+              }
+            }
+            toast('تعذّر إرسال الصور تلقائيًا خلال 15 دقيقة — افتح التطبيق من القائمة وأعد رفع الصور ثم انشره.', 'error');
+          })();
           activeTab = `edit:${newId}`;
           renderApp();
           return;

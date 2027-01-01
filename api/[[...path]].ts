@@ -2315,7 +2315,11 @@ app.get('/apps/:slug/download', async (c) => {
     await c.env.DB.prepare('UPDATE apps SET downloads = downloads + 1 WHERE id = ?').bind(appData.id).run().catch(()=>{});
   }
   
-  const filename = `${appData.slug}-${appData.version_name || ''}.apk`.replace(/-+/g, '-');
+  // The saved filename keeps the file's REAL extension: an XAPK upload must
+  // reach the device as «.xapk» (XAPK installers pick their file by extension),
+  // everything else stays .apk as before.
+  const apkExt = /\.xapk$/i.test(String(appData.apk_key || '')) ? 'xapk' : 'apk';
+  const filename = `${appData.slug}-${appData.version_name || ''}.${apkExt}`.replace(/-+/g, '-');
   await recordDownloadEvent(c.env, appData.slug, 'web');
   // Redirect to the PERMANENT public object, not to a pre-signed link.
   //

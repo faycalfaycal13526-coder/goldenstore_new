@@ -2152,7 +2152,7 @@
           // ourselves (INSTALL over the old version) instead of waiting for a
           // second tap. The bridge reports the real saved filename in
           // `message`, so always prefer it over the name we requested.
-          const file = (message && /\.apk$/i.test(message)) ? message
+          const file = (message && /\.(apk|xapk)$/i.test(message)) ? message
             : (message || (S.getApkState(app.slug) || {}).filename || filename);
           setTimeout(() => { try { installWithBar(app, file); } catch (e) {} }, 250);
         }
@@ -2193,7 +2193,7 @@
         updateFlowActive = false;
         removeUpdateBar();
         if (hasInstallPrompt(app.slug)) {
-          const fn = (message && /\.apk$/i.test(message)) ? message : installPromptFilename(app.slug);
+          const fn = (message && /\.(apk|xapk)$/i.test(message)) ? message : installPromptFilename(app.slug);
           restoreReadyToInstall(fn, { toast: t('تم إلغاء التثبيت، الملف جاهز للتثبيت') });
           return;
         }
@@ -2230,7 +2230,7 @@
         removeUpdateBar();
         if (message === 'file_missing') { handleMissingFile(); return; }
         if (hasInstallPrompt(app.slug)) {
-          const fn = (message && /\.apk$/i.test(message)) ? message : installPromptFilename(app.slug);
+          const fn = (message && /\.(apk|xapk)$/i.test(message)) ? message : installPromptFilename(app.slug);
           restoreReadyToInstall(fn, { toast: errMap[message] || t('تعذّر التثبيت، الملف جاهز لإعادة المحاولة'), kind: 'error' });
           return;
         }
@@ -2261,7 +2261,11 @@
       }
     });
 
-    const filename = `${app.slug || 'app'}-${app.version_name || ''}.apk`.replace(/-+/g, '-');
+    /* The device-side filename follows the file's REAL extension: an XAPK
+     * upload (apk_key ends .xapk) must land on the phone as .xapk so XAPK
+     * installers recognise it — plain APKs keep .apk exactly as before. */
+    const apkExt = (/\.xapk$/i.test(String(app.apk_key || app.apk_url || ''))) ? '.xapk' : '.apk';
+    let filename = `${app.slug || 'app'}-${app.version_name || ''}${apkExt}`.replace(/-+/g, '-');
     let downloadAttempt = 0;
     /* Round 42 — «حتى يكمل الإعلان ثم يبدأ التنزيل»: the APK starts streaming
        the instant the ad opens (so the wait converges instead of starting from
@@ -2277,8 +2281,8 @@
       const baseDead = isDeadFilename(base);
       if (!baseDead && !downloadAttempt) return base;
       downloadAttempt += 1;
-      const suffix = `-r${downloadAttempt}-${Date.now().toString(36)}.apk`;
-      return base.replace(/\.apk$/i, '') + suffix;
+      const suffix = `-r${downloadAttempt}-${Date.now().toString(36)}${(/\.xapk$/i.test(base) ? '.xapk' : '.apk')}`;
+      return base.replace(/\.apk$|\.xapk$/i, '') + suffix;
     }
 
     /* ---------------- In-app advertisement ---------------- */
@@ -2658,6 +2662,13 @@
           if (!directApk) {
             const fresh = await S.resolveApkUrl(app.slug).catch(() => '');
             if (fresh) startUrl = fresh;
+          }
+          /* The permanent URL's basename carries the file's real extension
+             (apk/<slug>.xapk): align the requested filename with it so the
+             phone saves an XAPK as .xapk even when the page payload was an
+             older cached response that still said .apk. */
+          if (/\.xapk(\?|$)/i.test(String(startUrl)) && !/\.xapk$/i.test(filename)) {
+            filename = filename.replace(/\.apk$/i, '.xapk');
           }
           /* Prefer an OS-OWNED transfer. A WebView-owned download cannot be kept
              alive after the page goes away — that is why switching apps could

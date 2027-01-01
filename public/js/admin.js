@@ -5569,7 +5569,11 @@
     // A fresh visit to the form is a fresh publish attempt.
     window.__gsPublishStamp = Date.now();
 
-    const apkDz = dropzone({ accept: '.apk', label: 'اسحب أو اختر ملف APK' });
+    /* XAPK is a zip of the base APK + OBB/split files: stored and served
+       exactly like an APK, only the extension differs. The store app itself
+       (goldenstore self-update) stays .apk — its Java updater installs only
+       plain APKs. */
+    const apkDz = dropzone({ accept: '.apk,.xapk', label: 'اسحب أو اختر ملف APK أو XAPK' });
     const iconDz = dropzone({ accept: 'image/*', label: 'اختر أيقونة (PNG/JPG)' });
     const featDz = dropzone({ accept: 'image/*', label: 'اختر صورة عرضية (يفضّل 1024×500)' });
     const ssDz = dropzone({ accept: 'image/*', multiple: true, label: 'اختر لقطات الشاشة (متعددة)' });
@@ -5582,7 +5586,7 @@
     const form = el('form', { class: 'form', onsubmit: async (e) => {
       e.preventDefault();
       const apkFiles = apkDz.getFiles();
-      if (!apkFiles.length) { toast('يجب رفع ملف APK', 'error'); return; }
+      if (!apkFiles.length) { toast('يجب رفع ملف APK أو XAPK', 'error'); return; }
       /* The ceiling is configurable in «الإعدادات ← أقصى حجم رفع (م.ب)».
        * It defaulted to 200 MB, which blocked large games even though the
        * multipart uploader handles multi-GB files (10 MB parts, re-signed
@@ -5970,7 +5974,7 @@
         formField('min_sdk', 'الحد الأدنى لـ Android SDK', 'number', { placeholder: '21', hint: '21 = أندرويد 5.0' }),
       ),
       el('div', { class: 'panel' },
-        el('div', { class: 'panel-head' }, ico('android'), 'ملف APK *'),
+        el('div', { class: 'panel-head' }, ico('android'), 'ملف APK أو XAPK *'),
         apkDz,
       ),
       el('div', { class: 'panel' },
@@ -6152,11 +6156,11 @@
       body.append(form);
 
       // APK replace
-      const apkDz = dropzone({ accept: '.apk', label: 'استبدل ملف APK' });
+      const apkDz = dropzone({ accept: '.apk,.xapk', label: 'استبدل ملف APK أو XAPK' });
       const apkForm = el('form', { class: 'form', onsubmit: async (e) => {
         e.preventDefault();
         const files = apkDz.getFiles();
-        if (!files.length) { toast('اختر ملف APK', 'error'); return; }
+        if (!files.length) { toast('اختر ملف APK أو XAPK', 'error'); return; }
         const vn = apkForm.querySelector('[name=version_name]').value;
         const vc = apkForm.querySelector('[name=version_code]').value;
         try {

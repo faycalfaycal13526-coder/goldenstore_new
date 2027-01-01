@@ -6486,7 +6486,7 @@
     [16, '4.1'], [15, '4.0'],
   ];
   function androidSdkField(label, value, required) {
-    const sel = el('select', { name: 'min_sdk', class: 'input' },
+    const sel = el('select', { name: 'min_sdk', class: 'input android-sdk-select' },
       el('option', { value: '' }, t(required ? 'اختر إصدار الأندرويد' : 'اختر إصدار الأندرويد — اختياري')),
       ANDROID_VERSIONS.map(([sdk, name]) =>
         el('option', { value: String(sdk), ...(String(value) === String(sdk) ? { selected: true } : {}) },
@@ -6509,21 +6509,21 @@
   ];
   function ratingChipsField(label, value, required) {
     const hidden = el('input', { type: 'hidden', name: 'content_rating', value: value ? String(value) : '' });
-    const row = el('div', { class: 'chip-row', style: 'gap:8px; flex-wrap:wrap;' });
+    const row = el('div', { class: 'rating-chips' });
+    const paint = () => {
+      row.querySelectorAll('.rating-chip').forEach((b) => {
+        const on = b.dataset.value === hidden.value;
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    };
     RATING_CHIPS.forEach(([code, ar, en, fr, es]) => {
-      const on = String(value || '') === code;
-      const btn = el('button', {
+      row.append(el('button', {
         type: 'button',
-        class: 'chip' + (on ? ' chip-active' : ''),
-        style: 'cursor:pointer;' + (on ? '' : 'opacity:.75;'),
-        onclick: () => {
-          hidden.value = code;
-          row.querySelectorAll('button').forEach((b) => { b.classList.remove('chip-active'); b.style.opacity = '.75'; });
-          btn.classList.add('chip-active');
-          btn.style.opacity = '1';
-        },
-      }, t(ar));
-      row.append(btn);
+        class: 'rating-chip',
+        'data-value': code,
+        'aria-pressed': String(value || '') === code ? 'true' : 'false',
+        onclick: () => { hidden.value = code; paint(); },
+      }, t(ar)));
     });
     return el('div', { class: 'field' },
       el('label', null, label, required ? el('span', { class: 'req' }, ' *') : null),

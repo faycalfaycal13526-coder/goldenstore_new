@@ -781,6 +781,8 @@
       stat(formatCount(app.downloads), t('تنزيلات'), 'gs-download-stat d-stat-downloads'),
       stat(formatBytes(app.size_bytes || 0), t('الحجم')),
       stat(sdkName(app.min_sdk), t('أندرويد')),
+      /* The age rating box sits NEXT TO the Android box, as requested. */
+      stat(shownRating || '—', ratingTitle, 'gs-rating-stat'),
     ));
 
     content.append(installControl(app));
@@ -803,25 +805,35 @@
           ? el('span', { class: 'chip' }, t('آخر تحديث') + ' ' + formatDate(updatedAt))
           : el('span', { class: 'chip' }, t('تاريخ النشر') + ' ' + formatDate(createdAt)))
       : null;
-    /* Owner: age rating «مثل بلاي ستور» — shown as its own chip once the item
-       has been rated in the console. Unrated items show nothing (never a
-       fabricated rating). */
-    const RATING_CHIP_LABEL = {
+    /* Owner: «عدل داخل صفحة التطبيق واضف جنب نوع اصدار الاندرويد خانة اخرى
+       تبع الفئة العمرية» — the rating is its own BOX in the stats row, right
+       after the Android one (Play-Store style). Unrated items show «—» so the
+       row keeps its shape; the value is only ever a console-chosen rating. */
+    const RATING_LABELS = {
       everyone: { ar: 'الجميع', en: 'Everyone', fr: 'Tout public', es: 'Todos', tr: 'Herkes', de: 'Alle', ru: 'Все', zh: '所有人', hi: 'सभी' },
       pg_7: '7+', teen_12: '12+', mature_16: '16+', adult_18: '18+',
     };
-    let ratingChip = null;
-    try {
-      const rl = RATING_CHIP_LABEL[String(app.content_rating || '')];
-      if (rl) {
-        const lang = String(localStorage.getItem('gs_lang') || 'ar').slice(0, 2);
-        ratingChip = el('span', { class: 'chip' }, typeof rl === 'string' ? rl : (rl[lang] || rl.ar));
-      }
-    } catch (e) {}
+    function ratingText(code) {
+      const v = RATING_LABELS[String(code || '')];
+      if (!v) return null;
+      if (typeof v === 'string') return v;
+      const lang = (localStorage.getItem('gs_lang') || 'ar').slice(0, 2);
+      return v[lang] || v.ar;
+    }
+    /* The box title in the store's 9 languages (local table — same pattern as
+       the screenshot viewer's GALLERY_I18N, so lang.js stays untouched). */
+    const RATING_TITLE = {
+      ar: 'الفئة العمرية', en: 'Age rating', fr: 'Classification', es: 'Clasificación',
+      tr: 'Yaş sınırı', de: 'Altersfreigabe', ru: 'Возраст', zh: '年龄分级', hi: 'आयु रेटिंग',
+    };
+    const ratingTitle = (() => {
+      const lang = (localStorage.getItem('gs_lang') || 'ar').slice(0, 2);
+      return RATING_TITLE[lang] || RATING_TITLE.ar;
+    })();
+    const shownRating = ratingText(app.content_rating);
     content.append(el('div', { class: 'chip-row' },
       app.category ? el('span', { class: 'chip' }, S.categoryName(app.category)) : null,
       el('span', { class: 'chip' }, t('الإصدار') + ' ' + (app.version_name || '—')),
-      ratingChip,
       dateChip,
     ));
 

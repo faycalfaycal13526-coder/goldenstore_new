@@ -1847,3 +1847,23 @@ body.admin-compact .admin-kpi { padding: 10px; }
   font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px;
   color: var(--text-3, var(--text-2)); opacity: .8; word-break: break-word;
 }
+
+
+/* Owner: «الفئة العمرية لا تعمل» — the rating chips reused the storefront's
+   .chip class, which admin.css never defined, so the picker looked like bare
+   browser buttons with no visible selection. Dedicated styles: one-press
+   pills, the chosen one fills gold exactly like the store's accent. */
+.rating-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 2px; }
+.rating-chip {
+  appearance: none; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface-2, transparent); color: inherit;
+  padding: 8px 18px; min-width: 64px; text-align: center;
+  font: 700 14px/1.4 inherit; font-family: inherit; cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.rating-chip:hover { border-color: var(--accent, #c79a06); }
+.rating-chip[aria-pressed="true"] {
+  background: var(--accent, #c79a06); border-color: var(--accent, #c79a06);
+  color: #14100a; opacity: 1 !important;
+}
+.android-sdk-select { max-width: 260px; }

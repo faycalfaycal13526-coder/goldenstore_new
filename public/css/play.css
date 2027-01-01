@@ -5102,3 +5102,12 @@ a.tab.active { text-decoration: none; }
    see it is armed, and animate it while it waits for the first bytes. */
 .install-btn.installing .install-fill { min-width: 2px; }
 .gs-dlbar-btn, .install-btn { touch-action: manipulation; }
+
+/* Age-rating box (5th stat, next to Android): a long localized value
+   («Tout public», «Everyone») must never clip on a narrow phone. */
+.gs-rating-stat .v { font-size: 13px; white-space: normal; }
+@media (max-width: 400px) {
+  .d-stats { flex-wrap: wrap; row-gap: 10px; }
+  .d-stat { flex: 1 1 30%; }
+  .d-stat:nth-child(4), .d-stat:nth-child(5) { border-inline-start: none; }
+}

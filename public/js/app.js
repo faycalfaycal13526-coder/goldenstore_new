@@ -775,6 +775,36 @@
       ),
     ));
 
+    /* Owner: «عدل داخل صفحة التطبيق واضف جنب نوع اصدار الاندرويد خانة اخرى
+       تبع الفئة العمرية» — the rating is its own BOX in the stats row, right
+       after the Android one (Play-Store style). Unrated items show «—» so the
+       row keeps its shape; the value is only ever a console-chosen rating.
+       DECLARED HERE, BEFORE use: the first cut declared these inside the
+       chip-row block further down, so `shownRating` was still in its temporal
+       dead zone when the stats row rendered — a ReferenceError that killed the
+       whole detail render (blank page under the header, 2027-01-01). */
+    const RATING_LABELS = {
+      everyone: { ar: 'الجميع', en: 'Everyone', fr: 'Tout public', es: 'Todos', tr: 'Herkes', de: 'Alle', ru: 'Все', zh: '所有人', hi: 'सभी' },
+      pg_7: '7+', teen_12: '12+', mature_16: '16+', adult_18: '18+',
+    };
+    function ratingText(code) {
+      const v = RATING_LABELS[String(code || '')];
+      if (!v) return null;
+      if (typeof v === 'string') return v;
+      const lang = (localStorage.getItem('gs_lang') || 'ar').slice(0, 2);
+      return v[lang] || v.ar;
+    }
+    /* The box title in the store's 9 languages (local table — same pattern as
+       the screenshot viewer's GALLERY_I18N, so lang.js stays untouched). */
+    const RATING_TITLE = {
+      ar: 'الفئة العمرية', en: 'Age rating', fr: 'Classification', es: 'Clasificación',
+      tr: 'Yaş sınırı', de: 'Altersfreigabe', ru: 'Возраст', zh: '年龄分级', hi: 'आयु रेटिंग',
+    };
+    const ratingTitle = (() => {
+      const lang = (localStorage.getItem('gs_lang') || 'ar').slice(0, 2);
+      return RATING_TITLE[lang] || RATING_TITLE.ar;
+    })();
+    const shownRating = ratingText(app.content_rating);
     const rt = ratingOf(app);
     content.append(el('div', { class: 'd-stats' },
       stat(rt ? el('span', null, rt, ico('star', 'icon fill')) : el('span', null, '—'), t('تقييمات')),
@@ -805,32 +835,6 @@
           ? el('span', { class: 'chip' }, t('آخر تحديث') + ' ' + formatDate(updatedAt))
           : el('span', { class: 'chip' }, t('تاريخ النشر') + ' ' + formatDate(createdAt)))
       : null;
-    /* Owner: «عدل داخل صفحة التطبيق واضف جنب نوع اصدار الاندرويد خانة اخرى
-       تبع الفئة العمرية» — the rating is its own BOX in the stats row, right
-       after the Android one (Play-Store style). Unrated items show «—» so the
-       row keeps its shape; the value is only ever a console-chosen rating. */
-    const RATING_LABELS = {
-      everyone: { ar: 'الجميع', en: 'Everyone', fr: 'Tout public', es: 'Todos', tr: 'Herkes', de: 'Alle', ru: 'Все', zh: '所有人', hi: 'सभी' },
-      pg_7: '7+', teen_12: '12+', mature_16: '16+', adult_18: '18+',
-    };
-    function ratingText(code) {
-      const v = RATING_LABELS[String(code || '')];
-      if (!v) return null;
-      if (typeof v === 'string') return v;
-      const lang = (localStorage.getItem('gs_lang') || 'ar').slice(0, 2);
-      return v[lang] || v.ar;
-    }
-    /* The box title in the store's 9 languages (local table — same pattern as
-       the screenshot viewer's GALLERY_I18N, so lang.js stays untouched). */
-    const RATING_TITLE = {
-      ar: 'الفئة العمرية', en: 'Age rating', fr: 'Classification', es: 'Clasificación',
-      tr: 'Yaş sınırı', de: 'Altersfreigabe', ru: 'Возраст', zh: '年龄分级', hi: 'आयु रेटिंग',
-    };
-    const ratingTitle = (() => {
-      const lang = (localStorage.getItem('gs_lang') || 'ar').slice(0, 2);
-      return RATING_TITLE[lang] || RATING_TITLE.ar;
-    })();
-    const shownRating = ratingText(app.content_rating);
     content.append(el('div', { class: 'chip-row' },
       app.category ? el('span', { class: 'chip' }, S.categoryName(app.category)) : null,
       el('span', { class: 'chip' }, t('الإصدار') + ' ' + (app.version_name || '—')),

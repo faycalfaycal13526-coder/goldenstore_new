@@ -24,7 +24,7 @@ import {
   ensureSupportSchema, ensureUserNotificationSchema, hasRecentUserNotification,
   insertNotificationRow,
   ensureVideosSchema, listAppVideos, addAppVideo, updateAppVideo,
-  deleteAppVideo, deleteAppVideos, listVideoThumbKeys,
+  deleteAppVideo, deleteAppVideos, listVideoThumbKeys, ensureAppRatingSchema,
 } from '../lib/d1.js';
 import {
   r2PresignPut, r2PresignGet, r2PublicUrl, r2Delete, r2Head, r2GetObject, r2PutObject, r2PutUploadPart,
@@ -453,12 +453,19 @@ async function requireOwner(c: any, next: any) {
   await next();
 }
 
+/* Age rating (Play-Store style), chosen with one button press in the console.
+   Stored as a short code; the storefront renders its own labels. */
+const APP_CONTENT_RATINGS = ['everyone', 'pg_7', 'teen_12', 'mature_16', 'adult_18'] as const;
+const isContentRating = (v: unknown): v is typeof APP_CONTENT_RATINGS[number] =>
+  APP_CONTENT_RATINGS.includes(String(v) as any);
+
 function appPublic(d: any, includeInternalKeys = false, env?: any): App & { id: string } {
   const result: any = {
     id: d.id, slug: d.slug, name: d.name, name_lower: d.name_lower, search_terms: d.search_terms || [],
     package_name: d.package_name, short_description: d.short_description, description: d.description,
     category: d.category, type: d.type === 'game' ? 'game' : 'app', developer: d.developer,
     version_name: d.version_name, version_code: d.version_code, min_sdk: d.min_sdk, size_bytes: d.size_bytes,
+    content_rating: d.content_rating || null,
     rating: d.rating || 0, rating_count: d.rating_count || 0, stars: d.stars || 0, downloads: d.downloads || 0,
     created_at: d.created_at, updated_at: d.updated_at,
   };
@@ -4527,6 +4534,7 @@ function normaliseForMatch(raw: unknown): string {
 
 app.post('/admin/apps', async (c) => {
   const body = await c.req.json().catch(() => ({}));
+  await ensureAppRatingSchema(c.env);
   /* ── TWO-STEP PUBLISH («ملف التطبيق أولاً ثم الصور») ──────────────────────
    * The owner reported: the APK finishes uploading, then the pictures start,
    * and the whole thing dies with «تعذّر الاتصال بالخادم أثناء ملف التطبيق» —
@@ -4628,8 +4636,8 @@ app.post('/admin/apps', async (c) => {
   ]) { try { await c.env.DB.prepare(sql).bind(slug, nowSec()).run(); } catch { /* best effort */ } }
   
   const now = nowSec(), id = randomId();
-  await c.env.DB.prepare(`INSERT INTO apps (id, slug, name, name_lower, search_terms, package_name, short_description, description, category, type, developer, version_name, version_code, min_sdk, size_bytes, apk_key, icon_key, feature_key, stars, rating_sum, rating_count, rating, downloads, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)`)
-    .bind(id, slug, sanitizeText(body.name, 200), sanitizeText(body.name, 200).toLowerCase(), JSON.stringify(searchTerms(body.name, body.developer, body.short_description, body.package_name)), sanitizeText(body.package_name, 200), sanitizeText(body.short_description, 500)||null, sanitizeText(body.description, 10000)||null, canonicalCategory(sanitizeText(body.category, 60)) || 'other', body.type === 'game' ? 'game' : 'app', sanitizeText(body.developer, 120)||null, sanitizeText(body.version_name, 60)||null, safeInt(body.version_code,0,999999999)||null, safeInt(body.min_sdk,1,99)||null, head ? head.size : 0, apkKey || '', body.icon_key || null, body.feature_key || null, now, now).run();
+  await c.env.DB.prepare(`INSERT INTO apps (id, slug, name, name_lower, search_terms, package_name, short_description, description, category, type, developer, version_name, version_code, min_sdk, content_rating, size_bytes, apk_key, icon_key, feature_key, stars, rating_sum, rating_count, rating, downloads, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)`)
+    .bind(id, slug, sanitizeText(body.name, 200), sanitizeText(body.name, 200).toLowerCase(), JSON.stringify(searchTerms(body.name, body.developer, body.short_description, body.package_name)), sanitizeText(body.package_name, 200), sanitizeText(body.short_description, 500)||null, sanitizeText(body.description, 10000)||null, canonicalCategory(sanitizeText(body.category, 60)) || 'other', body.type === 'game' ? 'game' : 'app', sanitizeText(body.developer, 120)||null, sanitizeText(body.version_name, 60)||null, safeInt(body.version_code,0,999999999)||null, safeInt(body.min_sdk,1,99)||null, isContentRating(body.content_rating) ? body.content_rating : null, head ? head.size : 0, apkKey || '', body.icon_key || null, body.feature_key || null, now, now).run();
 
   if (Array.isArray(body.screenshot_keys)) {
     for (let j = 0; j < body.screenshot_keys.length; j++) {
@@ -4725,6 +4733,7 @@ app.post('/admin/apps', async (c) => {
  * there too before this request answers.
  */
 app.patch('/admin/apps/:id', async (c) => {
+  await ensureAppRatingSchema(c.env);
   const id = c.req.param('id'), body = await c.req.json().catch(() => ({}));
   const old: any = await c.env.DB.prepare('SELECT * FROM apps WHERE id = ?').bind(id).first();
   if (!old) return c.json({ error: 'not_found' }, 404);
@@ -4790,7 +4799,7 @@ app.patch('/admin/apps/:id', async (c) => {
     } catch { /* cron sweep covers it */ }
   }
 
-  await c.env.DB.prepare(`UPDATE apps SET name=?, name_lower=?, search_terms=?, package_name=?, short_description=?, description=?, category=?, type=?, developer=?, version_name=?, version_code=?, min_sdk=?, updated_at=? WHERE id=?`)
+  await c.env.DB.prepare(`UPDATE apps SET name=?, name_lower=?, search_terms=?, package_name=?, short_description=?, description=?, category=?, type=?, developer=?, version_name=?, version_code=?, min_sdk=?, content_rating=?, updated_at=? WHERE id=?`)
     .bind(
       name, name_lower, search_terms, package_name,
       short_description || null, description || null,
@@ -4800,6 +4809,7 @@ app.patch('/admin/apps/:id', async (c) => {
       newNameVer || null,
       has('version_code') ? safeInt(body.version_code, 0, 999999999) : old.version_code,
       has('min_sdk') ? safeInt(body.min_sdk, 1, 99) : old.min_sdk,
+      has('content_rating') ? (isContentRating(body.content_rating) ? body.content_rating : old.content_rating) : old.content_rating,
       nowSec(), id,
     ).run();
 

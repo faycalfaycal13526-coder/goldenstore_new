@@ -15,6 +15,7 @@ export function rowToApp(row: any): any {
     description: row.description, category: row.category, type: row.type,
     developer: row.developer, version_name: row.version_name, version_code: row.version_code,
     min_sdk: row.min_sdk, size_bytes: row.size_bytes, apk_key: row.apk_key,
+    content_rating: row.content_rating || null,
     icon_key: row.icon_key, feature_key: row.feature_key, stars: row.stars,
     rating_sum: row.rating_sum, rating_count: row.rating_count, rating: row.rating,
     downloads: row.downloads, created_at: row.created_at, updated_at: row.updated_at,
@@ -217,6 +218,19 @@ export async function trendingSearches(env: Env, limit = 14): Promise<{ term: st
       return [];
     }
   });
+}
+
+/* Owner: the dashboard must pick the age rating (like the Play Store) with a
+ * button press instead of typing anything. The column is added lazily on the
+ * first admin write; reads simply answer null for rows that have not been
+ * rated yet. */
+let appRatingSchemaReady = false;
+export async function ensureAppRatingSchema(env: Env): Promise<void> {
+  if (appRatingSchemaReady) return;
+  try {
+    await env.DB.prepare('ALTER TABLE apps ADD COLUMN content_rating TEXT').run();
+  } catch { /* column already exists */ }
+  appRatingSchemaReady = true;
 }
 
 /** Idempotent schema for the real search log (safe on every deploy). */

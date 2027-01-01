@@ -803,9 +803,25 @@
           ? el('span', { class: 'chip' }, t('آخر تحديث') + ' ' + formatDate(updatedAt))
           : el('span', { class: 'chip' }, t('تاريخ النشر') + ' ' + formatDate(createdAt)))
       : null;
+    /* Owner: age rating «مثل بلاي ستور» — shown as its own chip once the item
+       has been rated in the console. Unrated items show nothing (never a
+       fabricated rating). */
+    const RATING_CHIP_LABEL = {
+      everyone: { ar: 'الجميع', en: 'Everyone', fr: 'Tout public', es: 'Todos', tr: 'Herkes', de: 'Alle', ru: 'Все', zh: '所有人', hi: 'सभी' },
+      pg_7: '7+', teen_12: '12+', mature_16: '16+', adult_18: '18+',
+    };
+    let ratingChip = null;
+    try {
+      const rl = RATING_CHIP_LABEL[String(app.content_rating || '')];
+      if (rl) {
+        const lang = String(localStorage.getItem('gs_lang') || 'ar').slice(0, 2);
+        ratingChip = el('span', { class: 'chip' }, typeof rl === 'string' ? rl : (rl[lang] || rl.ar));
+      }
+    } catch (e) {}
     content.append(el('div', { class: 'chip-row' },
       app.category ? el('span', { class: 'chip' }, S.categoryName(app.category)) : null,
       el('span', { class: 'chip' }, t('الإصدار') + ' ' + (app.version_name || '—')),
+      ratingChip,
       dateChip,
     ));
 

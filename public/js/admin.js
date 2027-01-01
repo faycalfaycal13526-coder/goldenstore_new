@@ -5587,6 +5587,10 @@
       e.preventDefault();
       const apkFiles = apkDz.getFiles();
       if (!apkFiles.length) { toast('يجب رفع ملف APK أو XAPK', 'error'); return; }
+      /* Owner: «يجب الاختيار بضغطة زر» — the age rating is mandatory, exactly
+         like the Play Store's content rating. */
+      const ratingPicked = new FormData(form).get('content_rating');
+      if (!ratingPicked) { toast('اختر التصنيف العمري بضغطة زر (مثل بلاي ستور)', 'error'); return; }
       /* The ceiling is configurable in «الإعدادات ← أقصى حجم رفع (م.ب)».
        * It defaulted to 200 MB, which blocked large games even though the
        * multipart uploader handles multi-GB files (10 MB parts, re-signed
@@ -5664,6 +5668,7 @@
               version_name: data.version_name,
               version_code: data.version_code ? Number(data.version_code) : undefined,
               min_sdk: data.min_sdk ? Number(data.min_sdk) : undefined,
+              content_rating: data.content_rating || undefined,
               post_create: true,
             },
           });
@@ -5971,7 +5976,10 @@
           formField('version_name', 'اسم الإصدار', 'text', { placeholder: '1.0.0' }),
           formField('version_code', 'رمز الإصدار (رقم)', 'number', { placeholder: '1' }),
         ),
-        formField('min_sdk', 'الحد الأدنى لـ Android SDK', 'number', { placeholder: '21', hint: '21 = أندرويد 5.0' }),
+        formRow(
+          androidSdkField('الحد الأدنى لأندرويد', '', false),
+          ratingChipsField('التصنيف العمري', '', true),
+        ),
       ),
       el('div', { class: 'panel' },
         el('div', { class: 'panel-head' }, ico('android'), 'ملف APK أو XAPK *'),
@@ -6088,6 +6096,7 @@
         const data = Object.fromEntries(new FormData(form).entries());
         if (data.version_code === '') delete data.version_code;
         if (data.min_sdk === '') delete data.min_sdk;
+        if (data.content_rating === '') delete data.content_rating;
         /* Owner: «أريد عند التعديل عليها تستبدل المعلومات القديمة ولا تنشر إعلان
            ولا تأتي منها نسخة ثانية».
            The answer now says WHICH of those happened, and the page replaces what
@@ -6149,7 +6158,10 @@
             formField('version_name', 'اسم الإصدار', 'text', { value: app.version_name || '' }),
             formField('version_code', 'رمز الإصدار', 'number', { value: app.version_code ?? '' }),
           ),
-          formField('min_sdk', 'الحد الأدنى لـ SDK', 'number', { value: app.min_sdk ?? '' }),
+          formRow(
+            androidSdkField('الحد الأدنى لأندرويد', app.min_sdk ?? '', false),
+            ratingChipsField('التصنيف العمري', app.content_rating || '', false),
+          ),
           el('button', { type: 'submit', class: 'btn btn-primary' }, ico('check'), 'حفظ التغييرات'),
         ),
       );
@@ -6461,6 +6473,62 @@
       el('label', null, label, opts.required ? el('span', { class: 'req' }, ' *') : null),
       inp,
       opts.hint ? el('div', { class: 'hint' }, opts.hint) : null,
+    );
+  }
+
+  /* Owner: «بدل كتابة نوع الأندرويد اجعل جميع الأنواع وأنا أختار» — every
+     Android release as a one-press <select>, storing the same min_sdk API
+     number the backend always stored. No typing anywhere. */
+  const ANDROID_VERSIONS = [
+    [35, '15'], [34, '14'], [33, '13'], [32, '12L'], [31, '12'], [30, '11'],
+    [29, '10'], [28, '9'], [27, '8.1'], [26, '8.0'], [25, '7.1'], [24, '7.0'],
+    [23, '6.0'], [22, '5.1'], [21, '5.0'], [19, '4.4'], [18, '4.3'], [17, '4.2'],
+    [16, '4.1'], [15, '4.0'],
+  ];
+  function androidSdkField(label, value, required) {
+    const sel = el('select', { name: 'min_sdk', class: 'input' },
+      el('option', { value: '' }, t(required ? 'اختر إصدار الأندرويد' : 'اختر إصدار الأندرويد — اختياري')),
+      ANDROID_VERSIONS.map(([sdk, name]) =>
+        el('option', { value: String(sdk), ...(String(value) === String(sdk) ? { selected: true } : {}) },
+          t('أندرويد') + ' ' + name + ' (API ' + sdk + ')')));
+    return el('div', { class: 'field' },
+      el('label', null, label, required ? el('span', { class: 'req' }, ' *') : null),
+      sel,
+      el('div', { class: 'hint' }, t('اختيار بضغطة زر — لا كتابة')),
+    );
+  }
+
+  /* Age rating exactly like the Play Store: five one-press chips, the chosen
+     value lands in a hidden input named content_rating. */
+  const RATING_CHIPS = [
+    ['everyone', 'الجميع', 'Everyone', 'Tout public', 'Todos'],
+    ['pg_7', '7+', '7+', '7+', '7+'],
+    ['teen_12', '12+', '12+', '12+', '12+'],
+    ['mature_16', '16+', '16+', '16+', '16+'],
+    ['adult_18', '18+', '18+', '18+', '18+'],
+  ];
+  function ratingChipsField(label, value, required) {
+    const hidden = el('input', { type: 'hidden', name: 'content_rating', value: value ? String(value) : '' });
+    const row = el('div', { class: 'chip-row', style: 'gap:8px; flex-wrap:wrap;' });
+    RATING_CHIPS.forEach(([code, ar, en, fr, es]) => {
+      const on = String(value || '') === code;
+      const btn = el('button', {
+        type: 'button',
+        class: 'chip' + (on ? ' chip-active' : ''),
+        style: 'cursor:pointer;' + (on ? '' : 'opacity:.75;'),
+        onclick: () => {
+          hidden.value = code;
+          row.querySelectorAll('button').forEach((b) => { b.classList.remove('chip-active'); b.style.opacity = '.75'; });
+          btn.classList.add('chip-active');
+          btn.style.opacity = '1';
+        },
+      }, t(ar));
+      row.append(btn);
+    });
+    return el('div', { class: 'field' },
+      el('label', null, label, required ? el('span', { class: 'req' }, ' *') : null),
+      hidden, row,
+      el('div', { class: 'hint' }, t('اختيار بضغطة زر — مثل بلاي ستور')),
     );
   }
   function formTextarea(name, label, opts = {}) {
